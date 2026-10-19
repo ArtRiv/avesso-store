@@ -75,21 +75,22 @@ sequenceDiagram
     participant Core as commerce-core (NestJS)
     participant DB as PostgreSQL
 
-    Note over Browser,BFF: 1. Autenticação do Usuário
+    Note over Browser,BFF: 1. Autenticacao do usuario
     Browser->>BFF: POST /api/auth/login (email, password)
-    BFF->>Core: POST /auth/login (repasse server-to-server)
-    Core->>DB: Busca usuário e valida hash Argon2id
-    Core-->>BFF: Retorna { accessToken, refreshToken }
-    Note over BFF: Grava accessToken e refreshToken em<br/>Cookies HTTP-Only e Secure
-    BFF-->>Browser: HTTP 200 (Set-Cookie: session=...; HttpOnly)
+    BFF->>Core: POST /auth/login
+    Core->>DB: Busca usuario e valida hash Argon2id
+    Core-->>BFF: Retorna accessToken e refreshToken
+    Note over BFF: Armazena tokens em cookies HttpOnly e Secure
+    BFF-->>Browser: HTTP 200 com Set-Cookie
 
-    Note over Browser,BFF: 2. Requisição Protegida (ex: Sacola ou Checkout)
-    Browser->>BFF: GET /sacola (envia apenas Cookie httpOnly)
-    Note over BFF: Lê o Cookie internamente no servidor<br/>e injeta: Authorization: Bearer <token>
-    BFF->>Core: GET /cart (com Authorization Header)
-    Core->>Core: Valida assinatura do JWT e RBAC
-    Core-->>BFF: Dados protegidos do carrinho
-    BFF-->>Browser: HTML renderizado no servidor (RSC)
+    Note over Browser,BFF: 2. Requisicao protegida (sacola ou checkout)
+    Browser->>BFF: GET /sacola (envia cookie HttpOnly)
+    Note over BFF: Le cookie no servidor e injeta Authorization Bearer
+    BFF->>Core: GET /cart com Authorization Bearer token
+    Core->>Core: Valida assinatura JWT e permissoes RBAC
+    Core-->>BFF: Retorna dados protegidos do carrinho
+    BFF-->>Browser: Retorna HTML renderizado no servidor (RSC)
+
 ```
 
 ---

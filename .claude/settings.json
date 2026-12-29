@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.local)",
+      "Bash(git push --force:*)",
+      "Bash(git push -f:*)",
+      "Bash(git push origin main:*)"
+    ],
+    "ask": [
+      "Bash(pnpm test:e2e:legacy:*)",
+      "Bash(gh pr merge:*)"
+    ]
+  }
+}

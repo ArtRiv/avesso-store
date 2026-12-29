@@ -2,15 +2,18 @@
 
 # avesso-store
 
-Storefront for the commerce-core headless API. Read `docs/` before writing code
-— all three files, completely.
+Storefront for the commerce-core headless API.
+**What to do next is in the backend repo: `docs/plan.md`**
+(<https://github.com/ArtRiv/commerce-core/blob/main/docs/plan.md>).
+
+Read the file that matches the task, not all of them:
 
 | file | what it is |
 | --- | --- |
 | `docs/backend-commerce-core.md` | The backend contract, copied from its own repo. |
 | `docs/design-system.md` | The visual contract: tokens, component CSS, all 10 screens, the copy deck. |
 | `docs/upstream-first.md` | **How to work** when the API is missing something. Read it before you hit the problem. |
-| `docs/kickoff-prompt.md` | The build's starting brief. |
+| `docs/backlog.md` | Details of the storefront work items (FE-…). |
 
 Precedence when they disagree: **the live OpenAPI document beats every document
 here**, and `docs/design-system.md` beats the code. The spec is the only one the
@@ -47,7 +50,25 @@ lia uma coluna recém-removida.
 Enquanto os projetos não forem renomeados, este aviso é a única coisa entre a
 próxima sessão e o mesmo acidente.
 
+## Checks before every commit
+
+```bash
+pnpm lint
+pnpm test
+pnpm build
+pnpm test:e2e   # Playwright against a mock backend; touches no database
+```
+
+`pnpm build` needs `API_URL` and a running API, because it prerenders the home
+page. Without one, run `node e2e/mock-backend.mjs` in the background and build
+with `API_URL=http://localhost:3099`.
+
+`pnpm test:e2e:legacy` is different: it writes to a real backend. Ask first.
+
 ## Non-negotiables
+
+- This repo is public. Never commit secrets, and never describe an unfixed
+  security hole in a commit, PR, issue or doc.
 
 - **Never hand-write a request or response type.** They come from
   `src/lib/api/schema.d.ts`, which `pnpm api:types` regenerates from
@@ -106,3 +127,9 @@ payment. They are thin redirects into the designed routes:
 | `/checkout/cancel?order=…` | Stripe hosted checkout, on cancel |
 | `/orders/<id>` | **every order e-mail** — the designed route is `/pedido/[id]` |
 | `/checkout/return?order=…` | embedded Stripe only; the deployed instance is `hosted` |
+
+## Talking to the owner
+
+The owner is often on a phone. Lead with the result, keep it short, and number
+the steps they must take. Ask one question at a time and recommend an answer.
+Say plainly what was not tested.

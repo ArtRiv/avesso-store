@@ -144,6 +144,8 @@ function withPermissions(entry) {
   };
 }
 
+let tokensExpired = false;
+
 let products = [defaultProduct, photographedProduct, unknownHostProduct];
 
 const SORTERS = {
@@ -449,6 +451,25 @@ const server = http.createServer(async (req, res) => {
       }
     }
     return sendJson(res, 404, { message: 'Variante não encontrada' });
+  }
+
+  // Um token que a API passa a recusar, até a sessão ser renovada.
+  if (path === '/__expire-tokens' && method === 'POST') {
+    tokensExpired = true;
+    return sendJson(res, 200, {});
+  }
+
+  if (path === '/auth/refresh' && method === 'POST') {
+    const { refreshToken } = await parseBody(req);
+    tokensExpired = false;
+    return sendJson(res, 200, {
+      accessToken: refreshToken.replace('mock-refresh-', 'mock-token-'),
+      refreshToken,
+    });
+  }
+
+  if (tokensExpired && req.headers.authorization) {
+    return sendJson(res, 401, { statusCode: 401, error: 'Unauthorized', message: 'Unauthorized' });
   }
 
   // Autenticação (Login)

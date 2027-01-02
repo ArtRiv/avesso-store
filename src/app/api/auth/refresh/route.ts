@@ -4,6 +4,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import { ApiError } from "@/lib/api/errors";
 import {
   clearSession,
+  dropAccessToken,
+  noteRenewal,
   pauseRenewal,
   readRefreshToken,
   setSession,
@@ -17,8 +19,9 @@ import { safeReturnTo } from "@/lib/auth/return-to";
  *
  * It answers two callers with two shapes, on purpose:
  *
- * GET is the proxy's. A page navigation arrived with no access token, the
- * proxy bounced it here, and the customer must end up on the page they asked
+ * GET is the proxy's, and a page's whose token the API refused (see
+ * src/lib/auth/page-read.ts). A navigation arrived with no usable token, it
+ * was bounced here, and the customer must end up on the page they asked
  * for either way. So GET always redirects, signed in or not.
  *
  * POST is the browser's. A fetch came back 401, so src/lib/api/browser.ts asks
@@ -36,8 +39,13 @@ export async function GET(request: NextRequest) {
   const renewal = await renew();
 
   // The page is rendered without a token. Hold the proxy off meanwhile.
-  if (renewal && renewal.status !== 401) {
-    pauseRenewal(await cookies());
+  if (!renewal) {
+    noteRenewal(await cookies());
+  } else if (renewal.status !== 401) {
+    const store = await cookies();
+
+    dropAccessToken(store);
+    pauseRenewal(store);
   }
 
   // Whether the renewal worked or not, the customer goes where they were

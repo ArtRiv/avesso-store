@@ -5,6 +5,7 @@ import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { unwrap } from "@/lib/api/client";
 import { SessionPaused } from "@/components/session-paused";
+import { readAsCustomer } from "@/lib/auth/page-read";
 import { customerApi, sessionPaused } from "@/lib/auth/session";
 import { readPhotos } from "@/lib/product-photos";
 import type { components } from "@/lib/api/schema";
@@ -60,5 +61,5 @@ async function loadCart(): Promise<Cart> {
 
   // Falhas na API (502/503) lançam ApiError via unwrap() e são capturadas
   // pelo boundary sacola/error.tsx.
-  return unwrap(await api.GET("/cart"));
+  return readAsCustomer("/sacola", async () => unwrap(await api.GET("/cart")));
 }

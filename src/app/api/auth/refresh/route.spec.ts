@@ -76,10 +76,14 @@ describe.each([
   });
 
   it("keeps the session and pauses renewal for a navigation", async () => {
+    jar.set("av_at", { value: "old" });
+
     const response = await navigate();
 
     expect(response.headers.get("location")).toBe("http://loja.test/sacola");
     expect(kept()).toEqual(["rt-1", "1"]);
+    // A token left behind would be one the page cannot use.
+    expect(jar.has("av_at")).toBe(false);
     expect(jar.get("av_pause")).toMatchObject({
       httpOnly: true,
       sameSite: "lax",
@@ -97,4 +101,12 @@ it("lifts the pause once a refresh works", async () => {
   expect((await POST()).status).toBe(204);
   expect(jar.has("av_pause")).toBe(false);
   expect(jar.get("av_rt")?.value).toBe("rt-2");
+});
+
+it("notes that a navigation was just renewed", async () => {
+  refreshSession.mockResolvedValue({ accessToken: "a", refreshToken: "rt-2" });
+
+  await navigate();
+
+  expect(jar.get("av_renewed")).toMatchObject({ httpOnly: true, maxAge: 30 });
 });

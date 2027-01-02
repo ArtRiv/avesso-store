@@ -28,3 +28,6 @@ export const PROFILE_COOKIE = "av_profile";
 
 /** Set for a moment after a renewal could not be done: the proxy waits. */
 export const PAUSE_COOKIE = "av_pause";
+
+/** Set for a moment after a navigation's renewal: a refusal now is not age. */
+export const RENEWED_COOKIE = "av_renewed";

@@ -55,3 +55,23 @@ test("esvaziar a sacola também", async ({ page }) => {
 
   await expectArrivalAtEmptyBag(page);
 });
+
+test("um token que a API recusa é renovado sem a página falhar", async ({
+  page,
+  request,
+}) => {
+  await bagWith(page, ["var-m"]);
+
+  await request.post("http://localhost:3099/__expire-tokens");
+  await page.reload();
+
+  await expect(page.getByRole("heading", { level: 1, name: "Sua sacola" })).toBeVisible();
+  await expect(page).toHaveURL(/\/sacola$/);
+
+  // O mesmo numa navegação feita dentro da loja.
+  // Past the moment in which a second refusal asks to sign in.
+  await page.context().clearCookies({ name: "av_renewed" });
+  await request.post("http://localhost:3099/__expire-tokens");
+  await page.getByRole("link", { name: "Ir para o checkout" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Finalizar pedido" })).toBeVisible();
+});

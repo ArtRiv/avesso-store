@@ -93,7 +93,7 @@ sequenceDiagram
 
 ```
 
-**Renovação da sessão.** O proxy (em navegações) e o cliente do navegador (após um 401) renovam o token em `/api/auth/refresh`. A sessão só termina quando a API responde 401 à renovação. Nas outras falhas (429, 5xx, tempo esgotado) os cookies ficam, o navegador recebe a resposta da falha e uma navegação ganha o cookie `av_pause`, por 30 segundos, durante os quais o proxy não tenta de novo e as páginas do cliente pedem um instante.
+**Renovação da sessão.** O proxy (em navegações) e o cliente do navegador (após um 401) renovam o token em `/api/auth/refresh`. A sessão só termina quando a API responde 401 à renovação. Nas outras falhas (429, 5xx, tempo esgotado) os cookies ficam, o navegador recebe a resposta da falha e uma navegação ganha o cookie `av_pause`, por 30 segundos, durante os quais o proxy não tenta de novo e as páginas do cliente pedem um instante. O cookie do token de acesso dura o que o próprio token diz (`exp`). Quando a API recusa o token de uma página, ela passa por `/renovar-sessao`, que carrega `/api/auth/refresh`; se um token recém-renovado também é recusado, a página pede para entrar.
 
 ---
 

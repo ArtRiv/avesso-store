@@ -360,3 +360,78 @@ test.describe("Busca e ordenação", () => {
     await expect(field).toBeFocused();
   });
 });
+
+test.describe("Espera na troca de filtro", () => {
+  const bar = (page: Page) => page.getByRole("progressbar");
+
+  /** The bar shows while the page is on its way, moves nothing, and leaves. */
+  async function expectWait(page: Page, trigger: () => Promise<unknown>) {
+    const title = page.getByRole("heading", { level: 1 });
+    const before = await title.boundingBox();
+
+    await trigger();
+    await expect(bar(page)).toBeVisible();
+    expect(await title.boundingBox()).toEqual(before);
+    await expect(bar(page)).toHaveCount(0);
+  }
+
+  test("no catálogo, para link, seletor e busca", async ({ page }) => {
+    await page.goto("/catalogo");
+    await slowDown(page, 700);
+
+    const category = page
+      .getByRole("main")
+      .getByRole("link", { name: /^Moletons/ });
+
+    await expectWait(page, () => category.click());
+    await expect(page).toHaveURL(/categoria=moletons/);
+    await expect(category).toHaveAttribute("aria-current", "true");
+
+    await expectWait(page, () =>
+      page.getByRole("combobox", { name: "Ordenar" }).selectOption("nome"),
+    );
+    await expectWait(page, () => page.getByRole("searchbox").fill("careca"));
+    await expect(page).toHaveURL(
+      "/catalogo?categoria=moletons&busca=careca&ordem=nome",
+    );
+  });
+
+  test("com movimento reduzido, a barra fica cheia e parada", async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/catalogo");
+    await slowDown(page, 700);
+    await page.getByRole("combobox", { name: "Ordenar" }).selectOption("nome");
+
+    const fill = bar(page).locator("> div");
+
+    await expect(fill).toHaveCSS("animation-name", "none");
+    expect((await fill.boundingBox())?.width).toBe(
+      (await bar(page).boundingBox())?.width,
+    );
+  });
+
+  test("no painel, em produtos, pedidos e relatórios", async ({ page }) => {
+    await signIn(page, "operador@avesso.test", "/admin/produtos");
+    await slowDown(page, 700);
+    await expectWait(page, () =>
+      page.getByRole("combobox", { name: "Status" }).selectOption("DRAFT"),
+    );
+
+    await page.goto("/admin/pedidos");
+    await expectWait(page, () =>
+      page.getByRole("link", { name: /^Cancelado/ }).click(),
+    );
+    await expectWait(page, () =>
+      page.getByLabel("Buscar por número ou cliente").fill("ana"),
+    );
+    await expect(page).toHaveURL("/admin/pedidos?status=CANCELLED&search=ana");
+
+    await page.goto("/admin/relatorios");
+    await expectWait(page, () =>
+      page.getByRole("link", { name: "12 semanas" }).click(),
+    );
+    await expect(page).toHaveURL(/periodo=/);
+  });
+});

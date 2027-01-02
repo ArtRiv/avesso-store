@@ -296,7 +296,7 @@ Vale para os dois lugares: o catálogo da loja e o painel.
 
 ---
 
-### FE-6 · `frontend` · Um estado de carregamento na troca de filtro
+### FE-6 · ✅ feito · Um estado de carregamento na troca de filtro
 
 > "Funciona, só que leva um tempinho, o que não tem problema, as vezes ser
 > instantaneo não é tão legal também, mas eu gostaria que tivesse pelo menos um
@@ -316,6 +316,14 @@ spinner**, sem exceção. O que a loja tem é a barra de espera da §2 — trilh
 `src/components/wait-bar.tsx` e já é usada na confirmação do pagamento. É a
 peça certa. Um skeleton cinza também serve para tabela, desde que seja bloco
 hairline e não retângulo arredondado pulsando.
+
+**Feito com a barra de espera, e sem `loading.tsx`.** Um `loading.tsx` troca a
+página inteira pelo estado de carga, e com ela o campo em que a pessoa está
+digitando. Aqui o resultado antigo fica na tela, mais claro, até o novo chegar.
+Catálogo, produtos, pedidos e relatórios usam a mesma peça,
+`src/components/filter-navigation.tsx`: um filtro novo entra por `FilterLink` ou
+por `useFilterNavigation`, e a barra já responde por ele. A busca de pedidos,
+que recarregava a página, passou a funcionar como a de produtos.
 
 ---
 

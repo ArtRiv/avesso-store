@@ -1,8 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useOptimistic, useTransition } from "react";
+import { useOptimistic } from "react";
 
+import { useFilterNavigation } from "@/components/filter-navigation";
 import { FittedSelect } from "@/components/fitted-select";
 import { ChevronIcon, SearchIcon } from "@/components/icons";
 import {
@@ -21,7 +22,7 @@ import { useLiveSearch } from "@/lib/use-live-search";
  */
 export function CatalogControls({ filters }: { filters: CatalogFilters }) {
   const router = useRouter();
-  const [pending, startTransition] = useTransition();
+  const { pending, start } = useFilterNavigation();
   // What has been asked for, which is ahead of `filters` while a page is on its
   // way. Each change builds on it, so a search and a sort in quick succession
   // both count, and the select shows the choice at once.
@@ -31,7 +32,7 @@ export function CatalogControls({ filters }: { filters: CatalogFilters }) {
     changes: Partial<CatalogFilters>,
     navigate: typeof router.push = router.push,
   ) {
-    startTransition(() => {
+    start(() => {
       setAsked({ ...asked, ...changes });
       navigate(catalogHref(asked, changes), { scroll: false });
     });

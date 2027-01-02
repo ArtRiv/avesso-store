@@ -31,7 +31,7 @@ Tons de imagem (placeholders de foto, ver §4):
 Texto sobre placeholder: `#8C8781` em tom claro, `rgba(255,255,255,0.55)` em tom escuro.
 
 **Rust é racionado.** Ele aparece no CTA de recuperação do conflito de
-estoque, na barra de espera do pagamento, no badge de últimas unidades e
+estoque, na barra de espera, no badge de últimas unidades e
 no hover de link. Em nenhum outro lugar.
 
 ### Tipografia — Google Fonts
@@ -121,7 +121,9 @@ três blocos em `space-between`: wordmark · categorias em meta · `Buscar`/`Con
 
 **Barra de espera** (confirmação de pagamento) — trilho de `2px` em `hairline`,
 preenchimento de `30%` em `rust`, `@keyframes` de `translateX(-100%)` a `translateX(340%)`,
-`1.8s linear infinite`. **Nunca um spinner.**
+`1.8s linear infinite`. **Nunca um spinner.** A mesma barra aparece na troca de
+filtro, sob os controles, com o resultado antigo em `opacity:.6` até o novo
+chegar. Com `prefers-reduced-motion`, o preenchimento fica inteiro e parado.
 
 ---
 

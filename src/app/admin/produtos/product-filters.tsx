@@ -1,8 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useOptimistic, useTransition } from "react";
+import { useOptimistic } from "react";
 
+import { useFilterNavigation } from "@/components/filter-navigation";
 import { FittedSelect } from "@/components/fitted-select";
 import { ChevronIcon, SearchIcon } from "@/components/icons";
 import { useLiveSearch } from "@/lib/use-live-search";
@@ -58,7 +59,7 @@ export function ProductFilters({
   categories: Readonly<Record<string, string>>;
 }) {
   const router = useRouter();
-  const [pending, startTransition] = useTransition();
+  const { pending, start } = useFilterNavigation();
   // What has been asked for, ahead of the page while it is on its way: the next
   // change builds on it, and the selects show the choice at once.
   const [asked, setAsked] = useOptimistic({ q: search, status, sort, categoria });
@@ -69,7 +70,7 @@ export function ProductFilters({
   ) {
     const next = { ...asked, ...changes };
 
-    startTransition(() => {
+    start(() => {
       setAsked(next);
       navigate(productsHref(next), { scroll: false });
     });

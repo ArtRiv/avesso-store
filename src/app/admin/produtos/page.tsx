@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { Badge } from "@/components/badge";
+import { FilterLink, FilterResults } from "@/components/filter-navigation";
 import {
   EmptyRow,
   PageHeader,
@@ -121,115 +122,117 @@ export default async function ProductsPage({
         categories={categoryOptions}
       />
 
-      <TableFrame>
-        <thead>
-          <Tr>
-            <Th>Produto</Th>
-            <Th className="w-[120px]">Status</Th>
-            <Th className="w-[300px]">Tamanhos</Th>
-            <Th className="w-[100px] text-right">Estoque</Th>
-            <Th className="w-[120px] text-right">Preço</Th>
-          </Tr>
-        </thead>
-        <tbody>
-          {data.items.length === 0 ? (
-            <EmptyRow colSpan={5}>
-              {search
-                ? `Nenhuma peça com “${search}” no nome.`
-                : "Nenhuma peça neste filtro."}
-            </EmptyRow>
-          ) : (
-            data.items.map((product) => {
-              const archived = product.status === "ARCHIVED";
-              // A product carrying only `Único` never got a real size grid.
-              // The canvas marks it, because it is a piece being sold without
-              // one — the thing the variant routes now exist to fix.
-              const unsized =
-                product.variants.length === 1 &&
-                product.variants[0].label === "Único";
+      <FilterResults className="flex flex-col gap-7">
+        <TableFrame>
+          <thead>
+            <Tr>
+              <Th>Produto</Th>
+              <Th className="w-[120px]">Status</Th>
+              <Th className="w-[300px]">Tamanhos</Th>
+              <Th className="w-[100px] text-right">Estoque</Th>
+              <Th className="w-[120px] text-right">Preço</Th>
+            </Tr>
+          </thead>
+          <tbody>
+            {data.items.length === 0 ? (
+              <EmptyRow colSpan={5}>
+                {search
+                  ? `Nenhuma peça com “${search}” no nome.`
+                  : "Nenhuma peça neste filtro."}
+              </EmptyRow>
+            ) : (
+              data.items.map((product) => {
+                const archived = product.status === "ARCHIVED";
+                // A product carrying only `Único` never got a real size grid.
+                // The canvas marks it, because it is a piece being sold without
+                // one — the thing the variant routes now exist to fix.
+                const unsized =
+                  product.variants.length === 1 &&
+                  product.variants[0].label === "Único";
 
-              return (
-                <Tr key={product.id}>
-                  <Td>
-                    <Link
-                      href={`/admin/produtos/${product.id}`}
-                      className="group flex items-center gap-3.5"
-                    >
-                      <ProductImage
-                        slug={product.slug}
-                        name={product.name}
-                        imageUrls={product.imageUrls}
-                        sizes="40px"
-                        showLabel={false}
-                        className={`w-10 shrink-0 ${archived ? "opacity-50 grayscale" : ""}`}
-                      />
-                      <span className="flex flex-col gap-1">
-                        <span
-                          className={`text-[15px] leading-tight group-hover:text-rust ${archived ? "text-muted" : ""}`}
-                        >
-                          {product.name}
-                        </span>
-                        <span className="type-meta text-[11px] text-admin-dim">
-                          {product.slug}
-                        </span>
-                      </span>
-                    </Link>
-                  </Td>
-                  <Td>
-                    <Badge tone={PRODUCT_STATUS_TONE[product.status]}>
-                      {PRODUCT_STATUS_LABEL[product.status]}
-                    </Badge>
-                  </Td>
-                  <Td>
-                    <div
-                      className={`flex flex-wrap items-center gap-1.5 ${archived ? "opacity-50" : ""}`}
-                    >
-                      {unsized ? (
-                        <>
-                          <VariantChip label="Único" unsized />
-                          <span className="type-meta text-[11px] text-rust">
-                            Sem grade de tamanho
+                return (
+                  <Tr key={product.id}>
+                    <Td>
+                      <Link
+                        href={`/admin/produtos/${product.id}`}
+                        className="group flex items-center gap-3.5"
+                      >
+                        <ProductImage
+                          slug={product.slug}
+                          name={product.name}
+                          imageUrls={product.imageUrls}
+                          sizes="40px"
+                          showLabel={false}
+                          className={`w-10 shrink-0 ${archived ? "opacity-50 grayscale" : ""}`}
+                        />
+                        <span className="flex flex-col gap-1">
+                          <span
+                            className={`text-[15px] leading-tight group-hover:text-rust ${archived ? "text-muted" : ""}`}
+                          >
+                            {product.name}
                           </span>
-                        </>
-                      ) : (
-                        product.variants.map((variant) => (
-                          <VariantChip
-                            key={variant.id}
-                            label={variant.label}
-                            soldOut={variant.stockQuantity === 0}
-                          />
-                        ))
-                      )}
-                    </div>
-                  </Td>
-                  <Td
-                    className={`text-right font-mono text-[14px] tabular-nums ${archived ? "text-muted" : ""}`}
-                  >
-                    {product.stockQuantity}
-                  </Td>
-                  <Td
-                    className={`text-right font-mono text-[14px] tabular-nums ${archived ? "text-muted" : ""}`}
-                  >
-                    {formatBRL(product.priceCents)}
-                  </Td>
-                </Tr>
-              );
-            })
-          )}
-        </tbody>
-      </TableFrame>
+                          <span className="type-meta text-[11px] text-admin-dim">
+                            {product.slug}
+                          </span>
+                        </span>
+                      </Link>
+                    </Td>
+                    <Td>
+                      <Badge tone={PRODUCT_STATUS_TONE[product.status]}>
+                        {PRODUCT_STATUS_LABEL[product.status]}
+                      </Badge>
+                    </Td>
+                    <Td>
+                      <div
+                        className={`flex flex-wrap items-center gap-1.5 ${archived ? "opacity-50" : ""}`}
+                      >
+                        {unsized ? (
+                          <>
+                            <VariantChip label="Único" unsized />
+                            <span className="type-meta text-[11px] text-rust">
+                              Sem grade de tamanho
+                            </span>
+                          </>
+                        ) : (
+                          product.variants.map((variant) => (
+                            <VariantChip
+                              key={variant.id}
+                              label={variant.label}
+                              soldOut={variant.stockQuantity === 0}
+                            />
+                          ))
+                        )}
+                      </div>
+                    </Td>
+                    <Td
+                      className={`text-right font-mono text-[14px] tabular-nums ${archived ? "text-muted" : ""}`}
+                    >
+                      {product.stockQuantity}
+                    </Td>
+                    <Td
+                      className={`text-right font-mono text-[14px] tabular-nums ${archived ? "text-muted" : ""}`}
+                    >
+                      {formatBRL(product.priceCents)}
+                    </Td>
+                  </Tr>
+                );
+              })
+            )}
+          </tbody>
+        </TableFrame>
 
-      <Pagination
-        page={data.page}
-        lastPage={lastPage}
-        total={data.total}
-        query={{
-          ...(search ? { q: search } : {}),
-          ...(status !== "all" ? { status } : {}),
-          ...(sort !== "newest" ? { sort } : {}),
-          ...(categoria !== "all" ? { categoria } : {}),
-        }}
-      />
+        <Pagination
+          page={data.page}
+          lastPage={lastPage}
+          total={data.total}
+          query={{
+            ...(search ? { q: search } : {}),
+            ...(status !== "all" ? { status } : {}),
+            ...(sort !== "newest" ? { sort } : {}),
+            ...(categoria !== "all" ? { categoria } : {}),
+          }}
+        />
+      </FilterResults>
     </>
   );
 }
@@ -291,8 +294,11 @@ function PageLink({
       {n}
     </span>
   ) : (
-    <Link href={{ query: { ...query, page: n } }} className={className}>
+    <FilterLink
+      href={`?${new URLSearchParams({ ...query, page: String(n) }).toString()}`}
+      className={className}
+    >
       {n}
-    </Link>
+    </FilterLink>
   );
 }

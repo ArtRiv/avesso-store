@@ -11,6 +11,10 @@ import {
   ProductsIcon,
   ReportsIcon,
 } from "@/components/admin-icons";
+import {
+  FilterNavigationProvider,
+  FilterWaitBar,
+} from "@/components/filter-navigation";
 import { cn } from "@/lib/utils";
 
 /**
@@ -115,9 +119,14 @@ export function AdminShell({
           ))}
         </nav>
 
-        <main className="flex flex-grow flex-col gap-7 px-12 pt-8 pb-16">
-          {children}
-        </main>
+        <div className="flex flex-grow flex-col">
+          <FilterNavigationProvider>
+            <FilterWaitBar label="Atualizando a tela" className="-mb-0.5" />
+            <main className="flex flex-grow flex-col gap-7 px-12 pt-8 pb-16">
+              {children}
+            </main>
+          </FilterNavigationProvider>
+        </div>
       </div>
     </div>
   );

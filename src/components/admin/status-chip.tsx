@@ -1,5 +1,4 @@
-import Link from "next/link";
-
+import { FilterLink } from "@/components/filter-navigation";
 import { cn } from "@/lib/utils";
 
 /**
@@ -55,8 +54,12 @@ export function StatusChip({
   }
 
   return (
-    <Link href={href} aria-current={active ? "page" : undefined} className={className}>
+    <FilterLink
+      href={href}
+      aria-current={active ? "page" : undefined}
+      className={className}
+    >
       {children}
-    </Link>
+    </FilterLink>
   );
 }

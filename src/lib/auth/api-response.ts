@@ -10,8 +10,9 @@ import { ApiError, type ErrorBody } from "@/lib/api/errors";
  * The backend's own message is not passed through. It is written for whoever
  * is holding the OpenAPI document, in English, and some of it is deliberately
  * vague in ways the storefront has to preserve rather than translate — a wrong
- * password and an unverified address produce the same 401 on purpose, and copy
- * here that told them apart would undo that.
+ * address, a wrong password and a Google-only account produce the same 401 on
+ * purpose, and copy here that told them apart would undo that. An unconfirmed
+ * address has its own 403, with a code, and only after the right password.
  *
  * So each route names its own pt-BR message per status, and this only carries
  * the shape and the one header that matters.

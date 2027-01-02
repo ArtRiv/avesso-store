@@ -99,6 +99,34 @@ describe("paying an order again", () => {
     });
   });
 
+  it("can pay again when the browser brings the page back from the gateway", async () => {
+    const user = userEvent.setup();
+    const leave = vi.spyOn(window, "location", "get").mockReturnValue({
+      ...window.location,
+      href: "",
+    });
+    answerWith(
+      Response.json({
+        ...unpaid,
+        payment: { mode: "hosted", url: "https://gateway.test/1" },
+      }),
+    );
+
+    render(<OrderView initialOrder={unpaid} cancelledAtProvider={false} paymentMethods={methods} />);
+    await user.click(pay());
+    expect(
+      await screen.findByRole("button", { name: "Abrindo o pagamento" }),
+    ).toBeDisabled();
+
+    act(() => {
+      window.dispatchEvent(
+        Object.assign(new Event("pageshow"), { persisted: true }),
+      );
+    });
+    expect(pay()).toBeEnabled();
+    leave.mockRestore();
+  });
+
   it("asks for another method when the chosen one is gone", async () => {
     const user = userEvent.setup();
     answerWith(

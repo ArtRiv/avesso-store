@@ -29,6 +29,7 @@ import {
   formatOrderRef,
 } from "@/lib/format";
 import type { PaymentMethods } from "@/lib/payment";
+import { usePageRestored } from "@/lib/use-page-restored";
 
 type Order = components["schemas"]["OrderResponse"];
 type PaidOrder = components["schemas"]["OrderWithPaymentResponse"];
@@ -101,6 +102,10 @@ export function OrderView({
   const [payError, setPayError] = useState<string | null>(null);
   const payment = usePaymentChoice(paymentMethods, initialOrder.paymentMethod);
   const headingRef = useRef<HTMLHeadingElement>(null);
+
+  // The button went off on the way to the payment page.
+  usePageRestored(() => setPaying(false));
+
   const holdRef = useRef<HTMLParagraphElement>(null);
 
   const isPix = order.paymentMethod === "PIX";

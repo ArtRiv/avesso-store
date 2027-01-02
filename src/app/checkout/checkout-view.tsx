@@ -19,6 +19,7 @@ import { ProductImage } from "@/components/product-image";
 import { cn } from "@/lib/utils";
 import { formatBRL, formatEta, formatPostalCode } from "@/lib/format";
 import type { PaymentMethods } from "@/lib/payment";
+import { usePageRestored } from "@/lib/use-page-restored";
 import type { ProductPhotos } from "@/lib/product-photos";
 import type { components } from "@/lib/api/schema";
 
@@ -79,6 +80,15 @@ export function CheckoutView({
   // cleared: from then on this screen only points at the customer's orders.
   const [orderMayExist, setOrderMayExist] = useState(false);
   const payment = usePaymentChoice(paymentMethods);
+
+  // Left for the payment page with the button off, and back from there: the
+  // order was made and took the sacola with it.
+  usePageRestored(() => {
+    if (placing) {
+      setPlacing(false);
+      setOrderMayExist(true);
+    }
+  });
 
   const [removed, setRemoved] = useState<CartItem[]>([]);
   const [previousTotalCents, setPreviousTotalCents] = useState<number | null>(

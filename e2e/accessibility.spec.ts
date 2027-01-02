@@ -56,3 +56,34 @@ test("o foco do teclado aparece em cada parada", async ({ page }) => {
     await expectVisibleFocus(page, path);
   }
 });
+
+test("o link de pular leva do início da página ao conteúdo", async ({ page }) => {
+  await page.goto("/catalogo");
+  await page.keyboard.press("Tab");
+  await expect(
+    page.getByRole("link", { name: "Pular para o conteúdo" }),
+  ).toBeInViewport();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("main")).toBeFocused();
+});
+
+test("o cabeçalho se navega no celular e no tablet", async ({ page }) => {
+  for (const width of [375, 768]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/");
+
+    const header = page.getByRole("banner");
+
+    for (const name of ["Buscar", "Conta", "Sacola"]) {
+      await expect(header.getByRole("link", { name })).toBeVisible();
+    }
+
+    await header.getByRole("button", { name: "Menu" }).click();
+    await page
+      .getByRole("dialog", { name: "Menu" })
+      .getByRole("link", { name: "Camisetas" })
+      .click();
+    await page.waitForURL(/categoria=camisetas/);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  }
+});

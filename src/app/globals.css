@@ -167,6 +167,11 @@
     outline: 1px solid var(--color-ink);
     outline-offset: 2px;
   }
+
+  /* Where the skip link lands. */
+  main:focus-visible {
+    outline: none;
+  }
 }
 
 /* The only loading motion in the design (§2). A 2px hairline rail with a 30%

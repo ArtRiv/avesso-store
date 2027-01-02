@@ -41,7 +41,11 @@ export default async function OrderPage(props: PageProps<"/pedido/[id]">) {
   return (
     <>
       <SiteHeader />
-      <main className="flex flex-1 flex-col">
+      <main
+        id="conteudo"
+        tabIndex={-1}
+        className="flex flex-1 flex-col"
+      >
         {/* Set by /checkout/cancel, and the only way this page can know that
             the buyer came back from Stripe without paying. Without it a
             cancelled order and one waiting on its webhook look identical, and

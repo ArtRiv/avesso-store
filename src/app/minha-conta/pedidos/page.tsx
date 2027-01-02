@@ -46,7 +46,11 @@ export default async function MyOrdersPage(
     <>
       <SiteHeader />
 
-      <main className="flex flex-1 flex-col gap-8 px-24 py-16">
+      <main
+        id="conteudo"
+        tabIndex={-1}
+        className="flex flex-1 flex-col gap-8 px-24 py-16"
+      >
         <div className="flex items-baseline gap-4">
           <h1 className="text-h1">Meus pedidos</h1>
           <p className="type-meta text-muted">

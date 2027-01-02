@@ -30,7 +30,11 @@ export function ErrorScreen({
   return (
     <>
       <PlainHeader />
-      <main className="flex flex-1 flex-col items-start gap-6 px-6 py-16 md:px-12 lg:px-24">
+      <main
+        id="conteudo"
+        tabIndex={-1}
+        className="flex flex-1 flex-col items-start gap-6 px-6 py-16 md:px-12 lg:px-24"
+      >
         <div role="alert" className="flex flex-col gap-3">
           <h1 className="text-h2 md:text-h1">{title}</h1>
           <p className="text-body max-w-[560px] text-muted">{children}</p>

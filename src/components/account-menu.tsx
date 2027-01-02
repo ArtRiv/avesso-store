@@ -6,7 +6,7 @@ import { DropdownMenu } from "radix-ui";
 import { useState } from "react";
 
 import { AccountIcon } from "@/components/icons";
-import { textLinkClass } from "@/components/text-link";
+import { headerLinkClass } from "@/components/text-link";
 import { cn } from "@/lib/utils";
 
 /**
@@ -57,11 +57,18 @@ export function AccountMenu({
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger
-        className={cn(textLinkClass, "type-meta flex items-center gap-2")}
+        className={headerLinkClass}
       >
         <AccountIcon />
-        <span className="hidden md:inline">
-          {name ? name.split(" ")[0] : "Conta"}
+        <span className="sr-only md:not-sr-only">
+          {name ? (
+            <>
+              <span className="sr-only">Conta de </span>
+              {name.split(" ")[0]}
+            </>
+          ) : (
+            "Conta"
+          )}
         </span>
       </DropdownMenu.Trigger>
 
@@ -120,7 +127,7 @@ export function AccountMenu({
 }
 
 const ITEM_CLASS = cn(
-  "cursor-pointer px-4 py-2.5 text-[14px] text-ink outline-none",
+  "block cursor-pointer px-4 py-2.5 text-[14px] text-ink outline-none",
   "data-[highlighted]:text-rust data-[disabled]:cursor-default data-[disabled]:text-muted",
 );
 

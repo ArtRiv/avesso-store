@@ -43,7 +43,11 @@ export default async function CheckoutPage() {
   return (
     <>
       <CheckoutHeader />
-      <main className="flex flex-1 flex-col">
+      <main
+        id="conteudo"
+        tabIndex={-1}
+        className="flex flex-1 flex-col"
+      >
         <CheckoutView
           initialCart={cart}
           photos={photos}

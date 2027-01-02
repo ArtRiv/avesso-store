@@ -74,7 +74,11 @@ export default async function ProductPage(
     <>
       <SiteHeader />
 
-      <main className="flex flex-1 flex-col">
+      <main
+        id="conteudo"
+        tabIndex={-1}
+        className="flex flex-1 flex-col"
+      >
         <nav
           aria-label="Trilha"
           className="type-meta border-b border-hairline px-6 py-6 text-muted md:px-12 lg:px-24"

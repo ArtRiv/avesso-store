@@ -33,7 +33,11 @@ export default async function HomePage() {
     <>
       <SiteHeader />
 
-      <main className="flex flex-1 flex-col">
+      <main
+        id="conteudo"
+        tabIndex={-1}
+        className="flex flex-1 flex-col"
+      >
         <section className="relative flex-none">
           <ToneBlock
             tone="stone"

@@ -140,7 +140,11 @@ export function AdminShell({
         <div className="flex min-w-0 flex-grow flex-col">
           <FilterNavigationProvider>
             <FilterWaitBar label="Atualizando a tela" className="-mb-0.5" />
-            <main className="flex flex-grow flex-col gap-7 px-4 pt-6 pb-16 md:px-12 md:pt-8">
+            <main
+              id="conteudo"
+              tabIndex={-1}
+              className="flex flex-grow flex-col gap-7 px-4 pt-6 pb-16 md:px-12 md:pt-8"
+            >
               {children}
             </main>
           </FilterNavigationProvider>

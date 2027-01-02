@@ -3,6 +3,10 @@ import { Suspense } from "react";
 import { TextLink } from "@/components/text-link";
 import { formatLegalFooter, siteConfig } from "@/config/site";
 import { listNavigation } from "@/lib/catalog";
+import { cn } from "@/lib/utils";
+
+/** The padding is for a thumb: the lines stay as far apart as the design has them. */
+const ITEM_CLASS = "text-small py-1";
 
 const PAYMENT_METHODS = ["Visa", "Mastercard", "Elo", "Pix", "Boleto"];
 
@@ -20,28 +24,28 @@ export function SiteFooter() {
         </Column>
 
         <Column title="Ajuda">
-          <TextLink href="/trocas-e-devolucoes" className="text-small">
+          <TextLink href="/trocas-e-devolucoes" className={ITEM_CLASS}>
             Trocas e devoluções
           </TextLink>
-          <TextLink href="/termos#entrega" className="text-small">
+          <TextLink href="/termos#entrega" className={ITEM_CLASS}>
             Prazos de entrega
           </TextLink>
-          <span className="text-small">Guia de medidas</span>
+          <span className={ITEM_CLASS}>Guia de medidas</span>
           <TextLink
             href={`mailto:${legal.contact.email}?subject=Atendimento%20ao%20Cliente`}
-            className="text-small"
+            className={ITEM_CLASS}
           >
             Falar com atendimento
           </TextLink>
         </Column>
 
         <Column title="Institucional">
-          <span className="text-small">Sobre a {name}</span>
-          <span className="text-small">Onde produzimos</span>
-          <TextLink href="/privacidade" className="text-small">
+          <span className={ITEM_CLASS}>Sobre a {name}</span>
+          <span className={ITEM_CLASS}>Onde produzimos</span>
+          <TextLink href="/privacidade" className={ITEM_CLASS}>
             Política de privacidade
           </TextLink>
-          <TextLink href="/termos" className="text-small">
+          <TextLink href="/termos" className={ITEM_CLASS}>
             Termos de uso
           </TextLink>
         </Column>
@@ -49,14 +53,14 @@ export function SiteFooter() {
         <Column title="Contato">
           <TextLink
             href={`mailto:${legal.contact.email}`}
-            className="text-small wrap-anywhere"
+            className={cn(ITEM_CLASS, "wrap-anywhere")}
           >
             {/* Too long for half a phone, so it breaks after the @. */}
             {legal.contact.email.split("@")[0]}@<wbr />
             {legal.contact.email.split("@")[1]}
           </TextLink>
-          <span className="text-small">{legal.contact.hours}</span>
-          <span className="text-small">
+          <span className={ITEM_CLASS}>{legal.contact.hours}</span>
+          <span className={ITEM_CLASS}>
             {legal.address.city} {legal.address.state}
           </span>
         </Column>
@@ -81,7 +85,7 @@ async function CategoryLinks() {
     <TextLink
       key={category.id}
       href={`/catalogo?categoria=${category.slug}`}
-      className="text-small"
+      className={ITEM_CLASS}
     >
       {category.name}
     </TextLink>
@@ -96,8 +100,8 @@ function Column({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-4">
-      <h2 className="type-meta text-muted">{title}</h2>
+    <div className="flex flex-col gap-2">
+      <h2 className="type-meta mb-1 text-muted">{title}</h2>
       {children}
     </div>
   );

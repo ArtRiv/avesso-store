@@ -244,6 +244,10 @@ O canvas só desenha 1440px. Abaixo disso:
 - Padding lateral: 24px, 48px a partir de 768px, 96px a partir de 1024px.
 - O h1 de página usa o papel `h2` no celular e volta a `h1` em 768px; o h2 de
   seção faz o mesmo com `h3` e `h2`.
+- As categorias do header entram no `Menu` até 1024px, um painel à direita. No
+  celular os três atalhos ficam só com o ícone, e o nome continua para o leitor
+  de tela.
+- O que se toca tem pelo menos 24px de altura, e 44px no header.
 
 ---
 

@@ -45,7 +45,11 @@ export default async function CatalogPage(props: PageProps<"/catalogo">) {
     return (
       <>
         <SiteHeader />
-        <main className="flex flex-1 flex-col gap-12 px-6 pt-12 pb-24 md:px-12 lg:px-24 lg:pt-16">
+        <main
+          id="conteudo"
+          tabIndex={-1}
+          className="flex flex-1 flex-col gap-12 px-6 pt-12 pb-24 md:px-12 lg:px-24 lg:pt-16"
+        >
           <h1 className="text-h1">Catálogo</h1>
           <CatalogUnavailable />
         </main>
@@ -61,7 +65,11 @@ export default async function CatalogPage(props: PageProps<"/catalogo">) {
     <>
       <SiteHeader />
 
-      <main className="flex flex-1 flex-col">
+      <main
+        id="conteudo"
+        tabIndex={-1}
+        className="flex flex-1 flex-col"
+      >
         <FilterNavigationProvider>
           <div className="flex flex-col gap-8 px-6 pt-12 md:px-12 lg:px-24 lg:pt-16">
             <h1 className="text-h1">Catálogo</h1>

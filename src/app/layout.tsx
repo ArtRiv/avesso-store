@@ -42,7 +42,15 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <style dangerouslySetInnerHTML={{ __html: themeCss }} />
         ) : null}
       </head>
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        <a
+          href="#conteudo"
+          className="type-meta sr-only z-50 bg-paper focus:not-sr-only focus:absolute focus:top-4 focus:left-6 focus:px-4 focus:py-3"
+        >
+          Pular para o conteúdo
+        </a>
+        {children}
+      </body>
     </html>
   );
 }

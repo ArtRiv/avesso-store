@@ -9,6 +9,12 @@ export const textLinkClass = cn(
   "transition-colors duration-100 hover:text-rust",
 );
 
+/** A control of the store's header: the icon is small, what can be tapped is not. */
+export const headerLinkClass = cn(
+  textLinkClass,
+  "type-meta flex h-11 items-center gap-2 px-1.5",
+);
+
 export function TextLink({
   href,
   className,

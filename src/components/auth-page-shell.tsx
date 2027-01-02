@@ -20,7 +20,11 @@ export function AuthPageShell({ children }: { children: React.ReactNode }) {
         </Link>
       </header>
 
-      <main className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col px-24 py-24">
+      <main
+        id="conteudo"
+        tabIndex={-1}
+        className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col px-24 py-24"
+      >
         <div className="w-full max-w-[480px]">{children}</div>
       </main>
     </div>

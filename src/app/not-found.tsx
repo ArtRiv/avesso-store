@@ -16,7 +16,11 @@ export default function NotFound() {
   return (
     <>
       <SiteHeader />
-      <main className="flex flex-1 flex-col items-start gap-6 px-6 py-16 md:px-12 lg:px-24">
+      <main
+        id="conteudo"
+        tabIndex={-1}
+        className="flex flex-1 flex-col items-start gap-6 px-6 py-16 md:px-12 lg:px-24"
+      >
         <p className="type-meta text-muted">Erro 404</p>
         <div className="flex flex-col gap-3">
           <h1 className="text-h2 md:text-h1">Página não encontrada</h1>

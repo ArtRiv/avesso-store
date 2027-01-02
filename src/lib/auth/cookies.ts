@@ -4,6 +4,7 @@ import type { cookies } from "next/headers";
 
 import {
   ACCESS_COOKIE,
+  PAUSE_COOKIE,
   PROFILE_COOKIE,
   REFRESH_COOKIE,
   SESSION_COOKIE,
@@ -16,7 +17,13 @@ import {
  * this app can read. That is the whole point of the BFF, and it is why
  * `API_URL` is server-only.
  */
-export { ACCESS_COOKIE, PROFILE_COOKIE, REFRESH_COOKIE, SESSION_COOKIE };
+export {
+  ACCESS_COOKIE,
+  PAUSE_COOKIE,
+  PROFILE_COOKIE,
+  REFRESH_COOKIE,
+  SESSION_COOKIE,
+};
 
 /** The access token's own lifetime, from the backend contract. */
 const ACCESS_MAX_AGE = 15 * 60;
@@ -67,6 +74,24 @@ export type SessionProfile = {
   backOffice: boolean;
 };
 
+/** Short: long enough to render the page, not to keep anyone out of it. */
+const PAUSE_MAX_AGE = 30;
+
+/**
+ * Stops the proxy from asking for a renewal again for a moment. Without it a
+ * session that is kept through a failed renewal would be sent straight back to
+ * the refresh route, over and over.
+ */
+export function pauseRenewal(store: CookieStore): void {
+  store.set(PAUSE_COOKIE, "1", {
+    httpOnly: true,
+    sameSite: "lax",
+    secure,
+    path: "/",
+    maxAge: PAUSE_MAX_AGE,
+  });
+}
+
 /**
  * Writes the pair, plus a marker.
  *
@@ -90,6 +115,8 @@ export function setSession(
    */
   profile?: SessionProfile,
 ): void {
+  store.delete({ name: PAUSE_COOKIE, path: "/" });
+
   store.set(ACCESS_COOKIE, pair.accessToken, {
     httpOnly: true,
     sameSite: "lax",
@@ -128,7 +155,7 @@ export function setSession(
 }
 
 /**
- * Clears all three. Deleting the refresh cookie needs the same path it was
+ * Clears them all. Deleting the refresh cookie needs the same path it was
  * written with, or the browser keeps it and the next refresh presents a token
  * the backend has already retired — which it reads as theft and answers by
  * revoking the whole session family.
@@ -138,6 +165,7 @@ export function clearSession(store: CookieStore): void {
   store.delete({ name: REFRESH_COOKIE, path: REFRESH_COOKIE_PATH });
   store.delete({ name: SESSION_COOKIE, path: "/" });
   store.delete({ name: PROFILE_COOKIE, path: "/" });
+  store.delete({ name: PAUSE_COOKIE, path: "/" });
 }
 
 export function readAccessToken(store: CookieStore): string | null {

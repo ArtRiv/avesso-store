@@ -6,7 +6,8 @@ import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { Button } from "@/components/ui/button";
 import { unwrap } from "@/lib/api/client";
-import { customerApi } from "@/lib/auth/session";
+import { SessionPaused } from "@/components/session-paused";
+import { customerApi, sessionPaused } from "@/lib/auth/session";
 import { cn } from "@/lib/utils";
 import { formatBRL, formatOrderDate, formatOrderRef } from "@/lib/format";
 import { ORDER_STATUS_CLASS, ORDER_STATUS_LABEL } from "@/lib/order-status";
@@ -32,6 +33,10 @@ const PER_PAGE = 20;
 export default async function MyOrdersPage(
   props: PageProps<"/minha-conta/pedidos">,
 ) {
+  if (await sessionPaused()) {
+    return <SessionPaused href="/minha-conta/pedidos" />;
+  }
+
   const { pagina } = await props.searchParams;
   const page = pageNumber(pagina);
   const orders = await loadOrders(page);

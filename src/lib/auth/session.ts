@@ -6,6 +6,7 @@ import { apiAs } from "@/lib/api/client";
 
 import {
   hasSessionMarker,
+  PAUSE_COOKIE,
   readAccessToken,
   readProfile,
   type SessionProfile,
@@ -39,6 +40,20 @@ export async function getAccessToken(): Promise<string | null> {
  */
 export async function hasSession(): Promise<boolean> {
   return hasSessionMarker(await cookies());
+}
+
+/**
+ * A session that is there but could not be renewed a moment ago. A page that
+ * needs a token says so, rather than asking the customer to sign in again.
+ */
+export async function sessionPaused(): Promise<boolean> {
+  const store = await cookies();
+
+  return (
+    store.has(PAUSE_COOKIE) &&
+    hasSessionMarker(store) &&
+    !readAccessToken(store)
+  );
 }
 
 /**

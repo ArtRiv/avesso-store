@@ -8,7 +8,9 @@
  *    the policies with their text, the home and the catalogue with the notice.
  * 3. The mock backend takes the same port: the same pages show their products
  *    without a restart, so no failure was kept as the page.
- * 4. The API hangs again: the pages keep the products they have in cache.
+ * 4. The API is gone and a customer's access token has expired: each page of
+ *    theirs tries to renew once, keeps the session and renders, with no loop.
+ * 5. The API hangs again: the pages keep the products they have in cache.
  *
  * It clears Next's fetch cache first. With products in it the store would
  * serve those instead, which is the better outcome and not the one under test.
@@ -25,6 +27,7 @@ const BUILD_LIMIT_MS = 5 * 60_000;
 /** One brief timeout (src/lib/api/client.ts), plus room for a slow machine. */
 const PAGE_LIMIT_MS = 9_000;
 const NOTICE = "As peças não carregaram";
+const PAUSED = "Não conseguimos confirmar sua sessão agora";
 
 const env = { ...process.env, API_URL: `http://localhost:${API_PORT}` };
 const children = [];
@@ -67,6 +70,58 @@ async function until(check, limitMs) {
       if (Date.now() > deadline) throw error;
       await sleep(500);
     }
+  }
+}
+
+/**
+ * Opens a page as a browser does whose access token has expired, following
+ * redirects and keeping cookies. The refresh cookie only goes to /api/auth.
+ */
+async function visitExpired(path) {
+  const jar = new Map([
+    ["av_session", "1"],
+    ["av_rt", "outage-check"],
+  ]);
+  let url = new URL(path, STORE);
+
+  for (let hop = 0; hop < 3; hop += 1) {
+    const cookie = [...jar]
+      .filter(([name]) => name !== "av_rt" || url.pathname.startsWith("/api/auth"))
+      .map(([name, value]) => `${name}=${value}`)
+      .join("; ");
+    const response = await fetch(url, {
+      headers: { cookie },
+      redirect: "manual",
+      signal: AbortSignal.timeout(PAGE_LIMIT_MS),
+    });
+    const html = await response.text();
+
+    for (const line of response.headers.getSetCookie()) {
+      const [, name, value] = /^([^=]+)=([^;]*)/.exec(line);
+
+      if (value) jar.set(name, value);
+      else jar.delete(name);
+    }
+
+    const location = response.headers.get("location");
+
+    if (!location) return { status: response.status, html, jar, hops: hop };
+
+    url = new URL(location, url);
+  }
+
+  throw new Error(`${path} keeps redirecting`);
+}
+
+async function expectPaused(path) {
+  const { status, html, jar, hops } = await visitExpired(path);
+
+  console.log(`${status} ${path} signed in, after ${hops} redirects`);
+
+  const kept = ["av_session", "av_rt", "av_pause"].every((name) => jar.has(name));
+
+  if (status !== 200 || hops !== 2 || !kept || !html.includes(PAUSED)) {
+    throw new Error(`${path} should keep the session and say “${PAUSED}”`);
   }
 }
 
@@ -126,6 +181,13 @@ try {
 
   mock.kill();
   await stopped;
+
+  // Nothing listens on the port here, so the renewal fails at once.
+  await expectPaused("/sacola");
+  await expectPaused("/checkout");
+  await expectPaused("/minha-conta/pedidos");
+  await expectPaused("/pedido/qualquer");
+
   answerAgain = await hang();
   await expectPage("/", "Moletom Careca Preto", { absent: NOTICE });
   await expectPage("/catalogo", "Moletom Careca Preto", { absent: NOTICE });

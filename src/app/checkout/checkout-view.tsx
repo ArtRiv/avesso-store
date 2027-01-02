@@ -4,7 +4,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 
-import { apiFetch, problemMessage, SessionEndedError } from "@/lib/api/browser";
+import {
+  apiFetch,
+  problemMessage,
+  renewalFailed,
+  SessionEndedError,
+} from "@/lib/api/browser";
 import { Badge } from "@/components/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -322,7 +327,7 @@ export function CheckoutView({
       }
 
       // The time ran out, which does not say the order was not made.
-      if (response.status === 504) {
+      if (response.status === 504 && !renewalFailed(response)) {
         setOrderMayExist(true);
 
         return;

@@ -28,7 +28,7 @@ para que ninguém precise abrir o canvas para construir a loja.
 Tons de imagem (placeholders de foto, ver §4):
 `bone #EDE9E1` · `stone #D8D3C9` · `ink-wash #2A2724` · `clay-wash #C9BCB0` · `sage-wash #C3C9BC`
 
-Texto sobre placeholder: `#8C8781` em tom claro, `rgba(255,255,255,0.55)` em tom escuro.
+Texto sobre placeholder: `rgba(10,10,10,0.65)` em tom claro, `rgba(255,255,255,0.55)` em tom escuro.
 
 **Rust é racionado.** Ele aparece no CTA de recuperação do conflito de
 estoque, na barra de espera, no badge de últimas unidades e
@@ -118,7 +118,8 @@ imagem 4:5, border:1px solid #E4E0D8, background:<tom>
 nome        400 16px/1.55 Archivo
 preço + badge  flex, gap:12px, align-items:center
 ```
-Produto esgotado no grid: `opacity:.45`, `filter:grayscale(1)`, preço em `muted`.
+Produto esgotado no grid: imagem em `opacity:.45` e `filter:grayscale(1)`, nome e
+preço em `muted`, badge inteiro.
 
 **Header** — `height:80px`, `border-bottom:1px solid #E4E0D8`, `padding:0 96px`,
 três blocos em `space-between`: wordmark · categorias em meta · `Buscar`/`Conta`/`Sacola (N)` em meta.

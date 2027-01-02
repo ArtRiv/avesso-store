@@ -250,6 +250,8 @@ O canvas só desenha 1440px. Abaixo disso:
 - As categorias do header entram no `Menu` até 1024px, um painel à direita. No
   celular os três atalhos ficam só com o ícone, e o nome continua para o leitor
   de tela.
+- Em `Meus pedidos` a linha tem quatro colunas a partir de 768px. No celular são
+  duas linhas: número e total, depois data e status.
 - O que se toca tem pelo menos 24px de altura, e 44px no header.
 
 ---

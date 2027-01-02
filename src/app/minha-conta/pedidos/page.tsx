@@ -49,10 +49,10 @@ export default async function MyOrdersPage(
       <main
         id="conteudo"
         tabIndex={-1}
-        className="flex flex-1 flex-col gap-8 px-24 py-16"
+        className="flex flex-1 flex-col gap-8 px-6 py-12 md:px-12 lg:px-24 lg:py-16"
       >
-        <div className="flex items-baseline gap-4">
-          <h1 className="text-h1">Meus pedidos</h1>
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2 md:justify-start">
+          <h1 className="text-h2 md:text-h1">Meus pedidos</h1>
           <p className="type-meta text-muted">
             {orders.total} {orders.total === 1 ? "pedido" : "pedidos"}
           </p>
@@ -119,21 +119,27 @@ function OrderRow({ order }: { order: Order }) {
     <Link
       href={`/pedido/${order.id}`}
       className={cn(
-        "grid grid-cols-[160px_1fr_200px_140px] items-center gap-6",
-        "border-b border-hairline py-6",
-        "hover:bg-paper",
+        // Two lines on a phone: the order and its total, then when and where.
+        "grid grid-cols-[1fr_auto] items-baseline gap-x-6 gap-y-3",
+        "md:grid-cols-[120px_1fr_200px_120px] md:items-center lg:grid-cols-[160px_1fr_200px_140px]",
+        "border-b border-hairline py-6 hover:bg-paper",
       )}
     >
       <span className="type-meta">#{formatOrderRef(order.id)}</span>
 
-      <span className="flex flex-col gap-1">
+      <span className="flex flex-col gap-1 max-md:order-3">
         <span className="text-small">{formatOrderDate(order.createdAt)}</span>
         <span className="text-small text-muted">
           {pieces} {pieces === 1 ? "peça" : "peças"}
         </span>
       </span>
 
-      <span className={cn("type-meta", ORDER_STATUS_CLASS[order.status])}>
+      <span
+        className={cn(
+          "type-meta max-md:order-4 max-md:text-right",
+          ORDER_STATUS_CLASS[order.status],
+        )}
+      >
         {ORDER_STATUS_LABEL[order.status]}
       </span>
 
@@ -166,10 +172,13 @@ function Pagination({ page, lastPage }: { page: number; lastPage: number }) {
   const pages = Array.from({ length: lastPage }, (_, index) => index + 1);
 
   return (
-    <nav className="type-meta flex items-center justify-between border-t border-hairline pt-6">
+    <nav
+      aria-label="Páginas"
+      className="type-meta flex items-center justify-between border-t border-hairline pt-6"
+    >
       <Step page={page - 1} enabled={page > 1} label="Anterior" />
 
-      <ul className="flex gap-2">
+      <ul className="flex flex-wrap justify-center gap-2">
         {pages.map((number) => (
           <li key={number}>
             <Link
@@ -207,10 +216,7 @@ function Step({
   }
 
   return (
-    <Link
-      href={href(page)}
-      className="hover:text-rust"
-    >
+    <Link href={href(page)} className="py-2 hover:text-rust">
       {label}
     </Link>
   );

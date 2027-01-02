@@ -14,7 +14,7 @@ import {
 import { VariantChip } from "@/components/admin/variant-chip";
 import { ProductImage } from "@/components/product-image";
 import { Button } from "@/components/ui/button";
-import { requireAdminApi } from "@/lib/admin/session";
+import { panelPermissions, requireAdminApi } from "@/lib/admin/session";
 import { PRODUCT_STATUS_LABEL, PRODUCT_STATUS_TONE } from "@/lib/admin/status";
 import { unwrap } from "@/lib/api/client";
 import { formatBRL } from "@/lib/format";
@@ -97,6 +97,7 @@ export default async function ProductsPage({
   };
 
   const lastPage = Math.max(1, Math.ceil(data.total / data.perPage));
+  const canCreate = (await panelPermissions()).includes("products.create");
   const drafts = data.items.filter((p) => p.status === "DRAFT").length;
 
   return (
@@ -110,9 +111,11 @@ export default async function ProductsPage({
           </span>
         }
       >
-        <Button asChild size="admin">
-          <Link href="/admin/produtos/novo">Novo produto</Link>
-        </Button>
+        {canCreate ? (
+          <Button asChild size="admin">
+            <Link href="/admin/produtos/novo">Novo produto</Link>
+          </Button>
+        ) : null}
       </PageHeader>
 
       <ProductFilters

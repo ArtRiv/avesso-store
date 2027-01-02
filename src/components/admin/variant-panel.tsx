@@ -24,6 +24,12 @@ import type { components } from "@/lib/api/schema";
 type Product = components["schemas"]["ProductResponse"];
 type Variant = components["schemas"]["ProductVariantResponse"];
 
+/** The handle and the buttons only take room where there is one to show. */
+const columns = (withActions: boolean) =>
+  withActions
+    ? "grid-cols-[36px_1fr_72px_72px] md:grid-cols-[36px_1fr_120px_96px]"
+    : "grid-cols-[1fr_72px] md:grid-cols-[1fr_120px]";
+
 /**
  * The sizes panel — the unit the store actually sells.
  *
@@ -43,13 +49,18 @@ export function VariantPanel({
   productId,
   variants,
   totalStock,
+  permissions,
   onProductChange,
 }: {
   productId: string;
   variants: Variant[];
   totalStock: number;
+  /** What this account may do. The API is still the one that decides. */
+  permissions: readonly string[];
   onProductChange: (product: Product) => void;
 }) {
+  const canEdit = permissions.includes("products.update");
+  const canRemove = permissions.includes("products.delete");
   const [error, setError] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [renameError, setRenameError] = useState<string | null>(null);
@@ -137,8 +148,10 @@ export function VariantPanel({
         <div className="flex flex-col gap-1.5">
           <h2 className="type-meta">Tamanhos</h2>
           <p className="text-[13px] text-muted">
-            A unidade vendável. Arraste para reordenar — a ordem é salva como
-            lista inteira.
+            A unidade vendável.
+            {canEdit
+              ? " Arraste para reordenar — a ordem é salva como lista inteira."
+              : null}
           </p>
         </div>
         <span className="type-meta shrink-0 text-muted">
@@ -156,11 +169,13 @@ export function VariantPanel({
       ) : null}
 
       <div className="flex flex-col">
-        <div className="grid grid-cols-[36px_1fr_72px_72px] items-center gap-2 md:grid-cols-[36px_1fr_120px_96px] md:gap-4 border-b border-admin-hairline pb-2.5">
-          <span />
+        <div
+          className={`grid ${columns(canEdit || canRemove)} items-center gap-2 md:gap-4 border-b border-admin-hairline pb-2.5`}
+        >
+          {canEdit || canRemove ? <span /> : null}
           <span className="type-meta text-admin-dim">Rótulo</span>
           <span className="type-meta text-right text-admin-dim">Estoque</span>
-          <span />
+          {canEdit || canRemove ? <span /> : null}
         </div>
 
         {rows.map((variant, index) => (
@@ -168,6 +183,8 @@ export function VariantPanel({
             key={variant.id}
             variant={variant}
             index={index}
+            canEdit={canEdit}
+            canRemove={canRemove}
             renaming={renaming === variant.id}
             renameError={renaming === variant.id ? renameError : null}
             busy={busy}
@@ -267,10 +284,14 @@ export function VariantPanel({
               setRemoving(null);
             }
           }}
-          onRename={() => {
-            setRenameError(null);
-            setRenaming(removing.id);
-          }}
+          onRename={
+            canEdit
+              ? () => {
+                  setRenameError(null);
+                  setRenaming(removing.id);
+                }
+              : undefined
+          }
           onArchive={async () => {
             const ok = await send(
               `/api/admin/products/${productId}/variants/${removing.id}/archive`,
@@ -334,44 +355,46 @@ export function VariantPanel({
         />
       ) : null}
 
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        {adding ? (
-          <AddVariant
-            busy={busy}
-            onCancel={() => {
-              setAdding(false);
-            }}
-            onAdd={async (newVariant) => {
-              const ok = await send(
-                `/api/admin/products/${productId}/variants`,
-                {
-                  method: "POST",
-                  headers: { "content-type": "application/json" },
-                  body: JSON.stringify(newVariant),
-                },
-              );
-
-              if (ok) {
+      {canEdit || canRemove ? (
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          {!canEdit ? null : adding ? (
+            <AddVariant
+              busy={busy}
+              onCancel={() => {
                 setAdding(false);
-              }
-            }}
-          />
-        ) : (
-          <Button
-            variant="secondary"
-            size="admin"
-            onClick={() => {
-              setAdding(true);
-            }}
-          >
-            <PlusIcon />
-            Adicionar tamanho
-          </Button>
-        )}
-        <span className="type-meta text-[11px] text-admin-dim">
-          Um produto nunca fica sem tamanho
-        </span>
-      </div>
+              }}
+              onAdd={async (newVariant) => {
+                const ok = await send(
+                  `/api/admin/products/${productId}/variants`,
+                  {
+                    method: "POST",
+                    headers: { "content-type": "application/json" },
+                    body: JSON.stringify(newVariant),
+                  },
+                );
+
+                if (ok) {
+                  setAdding(false);
+                }
+              }}
+            />
+          ) : (
+            <Button
+              variant="secondary"
+              size="admin"
+              onClick={() => {
+                setAdding(true);
+              }}
+            >
+              <PlusIcon />
+              Adicionar tamanho
+            </Button>
+          )}
+          <span className="type-meta text-[11px] text-admin-dim">
+            Um produto nunca fica sem tamanho
+          </span>
+        </div>
+      ) : null}
     </section>
   );
 }
@@ -379,6 +402,8 @@ export function VariantPanel({
 function VariantRow({
   variant,
   index,
+  canEdit,
+  canRemove,
   renaming,
   renameError,
   busy,
@@ -395,6 +420,8 @@ function VariantRow({
 }: {
   variant: Variant;
   index: number;
+  canEdit: boolean;
+  canRemove: boolean;
   renaming: boolean;
   renameError: string | null;
   busy: boolean;
@@ -418,18 +445,22 @@ function VariantRow({
 
   return (
     <div
-      draggable={!renaming}
+      draggable={canEdit && !renaming}
       onDragStart={onDragStart}
       onDragOver={(event) => {
-        event.preventDefault();
-        onDragOver(index);
+        if (canEdit) {
+          event.preventDefault();
+          onDragOver(index);
+        }
       }}
       onDrop={(event) => {
-        event.preventDefault();
-        onDrop();
+        if (canEdit) {
+          event.preventDefault();
+          onDrop();
+        }
       }}
-      onDragEnd={onDrop}
-      className={`grid grid-cols-[36px_1fr_72px_72px] items-center gap-2 md:grid-cols-[36px_1fr_120px_96px] md:gap-4 border-b border-admin-hairline py-3 ${
+      onDragEnd={canEdit ? onDrop : undefined}
+      className={`grid ${columns(canEdit || canRemove)} items-center gap-2 md:gap-4 border-b border-admin-hairline py-3 ${
         renaming ? "items-start bg-[#FAF9F7]" : ""
       }`}
     >
@@ -439,24 +470,28 @@ function VariantRow({
         costs a keyboard user nothing to discover and costs everyone else
         nothing at all.
       */}
-      <button
-        type="button"
-        aria-label={`Mover ${variant.label}`}
-        disabled={busy || renaming}
-        onKeyDown={(event) => {
-          if (event.key === "ArrowUp") {
-            event.preventDefault();
-            onMove(-1);
-          }
-          if (event.key === "ArrowDown") {
-            event.preventDefault();
-            onMove(1);
-          }
-        }}
-        className={`${ICON_BUTTON} cursor-grab text-admin-dim disabled:cursor-default`}
-      >
-        <DragHandleIcon />
-      </button>
+      {canEdit ? (
+        <button
+          type="button"
+          aria-label={`Mover ${variant.label}`}
+          disabled={busy || renaming}
+          onKeyDown={(event) => {
+            if (event.key === "ArrowUp") {
+              event.preventDefault();
+              onMove(-1);
+            }
+            if (event.key === "ArrowDown") {
+              event.preventDefault();
+              onMove(1);
+            }
+          }}
+          className={`${ICON_BUTTON} cursor-grab text-admin-dim disabled:cursor-default`}
+        >
+          <DragHandleIcon />
+        </button>
+      ) : canRemove ? (
+        <span />
+      ) : null}
 
       {renaming ? (
         <RenameField
@@ -490,27 +525,35 @@ function VariantRow({
         </div>
       )}
 
-      <StockField
-        key={variant.stockQuantity}
-        label={`Estoque de ${variant.label}`}
-        value={variant.stockQuantity}
-        disabled={busy || renaming || variant.isArchived}
-        onCommit={onStock}
-      />
+      {canEdit ? (
+        <StockField
+          key={variant.stockQuantity}
+          label={`Estoque de ${variant.label}`}
+          value={variant.stockQuantity}
+          disabled={busy || renaming || variant.isArchived}
+          onCommit={onStock}
+        />
+      ) : (
+        <span className="text-right font-mono text-[14px] tabular-nums">
+          <span className="sr-only">Estoque de {variant.label}: </span>
+          {variant.stockQuantity}
+        </span>
+      )}
 
-      <div className="flex justify-end">
-        {renaming ? null : variant.isArchived ? (
-          <button
-            type="button"
-            aria-label={`Desarquivar ${variant.label}`}
-            disabled={busy}
-            onClick={onUnarchive}
-            className="type-meta min-h-9 cursor-pointer text-[11px] text-muted hover:text-ink disabled:text-admin-hairline"
-          >
-            Desarquivar
-          </button>
-        ) : (
-          <>
+      {canEdit || canRemove ? (
+        <div className="flex justify-end">
+          {canEdit && !renaming && variant.isArchived ? (
+            <button
+              type="button"
+              aria-label={`Desarquivar ${variant.label}`}
+              disabled={busy}
+              onClick={onUnarchive}
+              className="type-meta min-h-9 cursor-pointer text-[11px] text-muted hover:text-ink disabled:text-admin-hairline"
+            >
+              Desarquivar
+            </button>
+          ) : null}
+          {canEdit && !renaming && !variant.isArchived ? (
             <button
               type="button"
               aria-label={`Renomear ${variant.label}`}
@@ -520,6 +563,8 @@ function VariantRow({
             >
               <PencilIcon />
             </button>
+          ) : null}
+          {canRemove && !renaming && !variant.isArchived ? (
             <button
               type="button"
               aria-label={`Remover ${variant.label}`}
@@ -529,9 +574,9 @@ function VariantRow({
             >
               <TrashIcon />
             </button>
-          </>
-        )}
-      </div>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
 }

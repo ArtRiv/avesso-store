@@ -122,17 +122,29 @@ let staff = seedStaff();
 const OPERATOR = account('user-admin', 'operador@avesso.test', 'Operadora AVESSO', 'operator');
 /** Pode também cancelar e reembolsar, que o papel de operação não inclui. */
 const MANAGER = account('user-gerente', 'gerente@avesso.test', 'Gerente AVESSO', 'operator', ['orders.cancel', 'orders.refund']);
+/** Cuida do catálogo inteiro. */
+const EDITOR = account('user-editora', 'editora@avesso.test', 'Editora AVESSO', 'operator', ['products.create', 'products.update', 'products.delete']);
+/** Abre quase todas as telas do painel e não muda nada em nenhuma. */
+const READER = account('user-leitura', 'leitura@avesso.test', 'Leitura AVESSO', 'customer', ['products.read', 'orders.read', 'reports.read', 'integrations.read']);
+const PANEL = [OPERATOR, MANAGER, EDITOR, READER];
 const CUSTOMER = account('user-cust', 'cliente@avesso.test', 'Marina Duarte', 'customer');
 
 /** Quem assina a requisição. O token carrega só o id, e as permissões são lidas na hora. */
 function caller(req) {
   const id = (req.headers.authorization || '').replace('Bearer mock-token-', '');
-  return [...staff, OPERATOR, MANAGER, CUSTOMER].find((a) => a.id === id);
+  return [...staff, ...PANEL, CUSTOMER].find((a) => a.id === id);
 }
 
 function may(req, permission) {
   const account = caller(req);
   return Boolean(account) && withPermissions(account).effectivePermissions.includes(permission);
+}
+
+/** A permissão que a API pede para escrever no catálogo, ou null se não é uma escrita dele. */
+function catalogueWrite(method, path) {
+  if (method === 'GET' || !/^\/(products|categories)(\/|$)/.test(path)) return null;
+  if (method === 'DELETE' || path.endsWith('/archive')) return 'products.delete';
+  return method === 'POST' && !path.endsWith('/variants') ? 'products.create' : 'products.update';
 }
 
 function withPermissions(entry) {
@@ -414,6 +426,11 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 200, { status: 'ok', mock: true });
   }
 
+  const needs = catalogueWrite(method, path);
+  if (needs && !may(req, needs)) {
+    return sendJson(res, 403, { statusCode: 403, message: 'Forbidden', error: 'Forbidden' });
+  }
+
   // Categorias
   if (path === '/categories' && method === 'GET') {
     return sendJson(res, 200, products.map((p) => ({ ...p.categories[0], productCount: 1 })));
@@ -480,7 +497,7 @@ const server = http.createServer(async (req, res) => {
     if (body.email === 'novo@avesso.test') {
       return sendJson(res, 403, { statusCode: 403, error: 'Forbidden', code: 'EMAIL_NOT_VERIFIED', message: 'E-mail not verified' });
     }
-    const who = [...staff, OPERATOR, MANAGER].find((a) => a.email === body.email) ?? CUSTOMER;
+    const who = [...staff, ...PANEL].find((a) => a.email === body.email) ?? CUSTOMER;
 
     return sendJson(res, 200, {
       accessToken: `mock-token-${who.id}`,

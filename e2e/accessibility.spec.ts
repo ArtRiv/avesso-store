@@ -245,4 +245,15 @@ test.describe("Nada sobra na largura nem falha no axe", () => {
       ["/admin/acesso", "Acesso"],
     ]);
   });
+
+  test("painel, com quem cuida do catálogo", async ({ page }) => {
+    await signIn(page, "editora@avesso.test");
+
+    await expectAllSound(page, [
+      ["/admin/produtos", "Produtos"],
+      ["/admin/produtos/novo", "Novo produto", "Criar produto"],
+      ["/admin/produtos/camiseta-basica", "Camiseta Básica", "Salvar"],
+      ["/admin/categorias", "Categorias", "Nova categoria"],
+    ]);
+  });
 });

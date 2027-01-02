@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 import { PageHeader } from "@/components/admin/page-parts";
-import { requireAdminApi } from "@/lib/admin/session";
+import { panelPermissions, requireAdminApi } from "@/lib/admin/session";
 import { unwrap } from "@/lib/api/client";
 
 import { CategoriesView } from "./categories-view";
@@ -58,6 +58,7 @@ export default async function CategoriesPage() {
       <CategoriesView
         categories={categories}
         counts={Object.fromEntries(counts)}
+        permissions={await panelPermissions()}
       />
     </>
   );

@@ -358,6 +358,39 @@ async function parseBody(req) {
   });
 }
 
+/** Vendas grandes o bastante para apertar a tela do celular. */
+const SOLD = {
+  revenueCents: 987654321,
+  itemsSubtotalCents: 975308642,
+  shippingCents: 12345679,
+  orderCount: 12345,
+};
+const NOTHING_SOLD = { revenueCents: 0, itemsSubtotalCents: 0, shippingCents: 0, orderCount: 0 };
+
+/** Os quatro relatórios. Uma janela que termina antes de 2020 não teve venda. */
+function report(path, query) {
+  if (path === '/reports/carts') return { unitCount: 3, lineCount: 2, cartCount: 1 };
+
+  const quiet = (query.get('to') ?? '9999') < '2020';
+
+  if (path === '/reports/revenue') {
+    const totals = quiet ? NOTHING_SOLD : SOLD;
+    return {
+      from: `${query.get('from') ?? '2026-11-30'}T00:00:00.000Z`,
+      to: `${query.get('to') ?? '2026-12-28'}T00:00:00.000Z`,
+      granularity: query.get('granularity') ?? 'week',
+      timeZone: 'America/Sao_Paulo',
+      buckets: [
+        { periodStart: '2026-11-30', ...NOTHING_SOLD },
+        { periodStart: '2026-12-07', ...totals },
+      ],
+      totals,
+    };
+  }
+
+  return { items: [], total: 0, page: 1, perPage: 6 };
+}
+
 const server = http.createServer(async (req, res) => {
   const parsedUrl = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
   const path = parsedUrl.pathname;
@@ -970,6 +1003,14 @@ const server = http.createServer(async (req, res) => {
 
   if (path === '/integrations/amazon/notifications' && method === 'POST') {
     return sendJson(res, 200, { received: true, action: 'order_imported_successfully' });
+  }
+
+  // --- Relatórios ---
+  if (path.startsWith('/reports/') && method === 'GET') {
+    if (!may(req, 'reports.read')) {
+      return sendJson(res, 403, { statusCode: 403, message: 'Forbidden' });
+    }
+    return sendJson(res, 200, report(path, parsedUrl.searchParams));
   }
 
   // Rota padrão 404

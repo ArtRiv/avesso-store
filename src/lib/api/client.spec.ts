@@ -123,3 +123,80 @@ describe("API clients against an API that never answers", () => {
     expect(limits).toEqual([PATIENT_MS, BRIEF_MS]);
   });
 });
+
+describe("API clients against an address that answers with a redirect", () => {
+  /** Answers every call with a redirect to `/moved`, which would succeed. */
+  let moving: Server;
+  let asked: string[];
+
+  beforeAll(async () => {
+    moving = createServer((request, response) => {
+      asked.push(`${request.method} ${request.url}`);
+
+      if (request.url === "/moved") {
+        response.setHeader("content-type", "application/json").end("[]");
+      } else {
+        response.writeHead(307, { location: "/moved" }).end();
+      }
+    });
+    await new Promise<void>((resolve) => moving.listen(0, resolve));
+  });
+
+  afterAll(() => {
+    moving.closeAllConnections();
+    moving.close();
+  });
+
+  beforeEach(() => {
+    asked = [];
+    vi.resetModules();
+    vi.stubEnv(
+      "API_URL",
+      `http://localhost:${(moving.address() as AddressInfo).port}`,
+    );
+  });
+
+  it.each([
+    [
+      "a customer's read",
+      "GET /cart",
+      async () => (await import("./client")).apiAs("t").GET("/cart"),
+    ],
+    [
+      "a customer's write",
+      "POST /orders/o1/cancel",
+      async () =>
+        (await import("./client"))
+          .apiAs("t")
+          .POST("/orders/{id}/cancel", { params: { path: { id: "o1" } } }),
+    ],
+    [
+      "a sign-in",
+      "POST /auth/login",
+      async () =>
+        (await import("./client")).publicApi.POST("/auth/login", {
+          body: { email: "ana@avesso.test", password: "qualquer" },
+        }),
+    ],
+  ])("stops at the first answer on %s", async (_, first, call) => {
+    const failure: unknown = await call().catch((error: unknown) => error);
+
+    expect(asked).toEqual([first]);
+    expect(failure).toBeInstanceOf(TypeError);
+
+    // To a route and to a page, that is an API that cannot be reached.
+    const { errorResponse } = await import("@/lib/auth/api-response");
+    const { nullWhenDown } = await import("./unavailable");
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    expect(errorResponse(failure, {}).status).toBe(502);
+    expect(await nullWhenDown(Promise.reject(failure as Error))).toBeNull();
+  });
+
+  it("follows it for the catalogue, which says nothing about who asks", async () => {
+    const { catalogApi } = await import("./client");
+
+    expect((await catalogApi.GET("/categories")).data).toEqual([]);
+    expect(asked).toEqual(["GET /categories", "GET /moved"]);
+  });
+});

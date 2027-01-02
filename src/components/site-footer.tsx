@@ -1,26 +1,22 @@
+import { Suspense } from "react";
+
 import { TextLink } from "@/components/text-link";
 import { formatLegalFooter, siteConfig } from "@/config/site";
-import { listCategories } from "@/lib/catalog";
+import { listNavigation } from "@/lib/catalog";
 
 const PAYMENT_METHODS = ["Visa", "Mastercard", "Elo", "Pix", "Boleto"];
 
-export async function SiteFooter() {
-  const categories = await listCategories();
+export function SiteFooter() {
   const { name, legal } = siteConfig;
 
   return (
     <footer className="mt-auto flex flex-col gap-12 px-6 md:px-12 lg:px-24 pt-16 pb-12">
       <div className="grid grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-12">
         <Column title="Loja">
-          {categories.map((category) => (
-            <TextLink
-              key={category.id}
-              href={`/catalogo?categoria=${category.slug}`}
-              className="text-small"
-            >
-              {category.name}
-            </TextLink>
-          ))}
+          {/* The rest of the page does not wait for the API. */}
+          <Suspense>
+            <CategoryLinks />
+          </Suspense>
         </Column>
 
         <Column title="Ajuda">
@@ -76,6 +72,20 @@ export async function SiteFooter() {
       </div>
     </footer>
   );
+}
+
+async function CategoryLinks() {
+  const categories = await listNavigation();
+
+  return categories.map((category) => (
+    <TextLink
+      key={category.id}
+      href={`/catalogo?categoria=${category.slug}`}
+      className="text-small"
+    >
+      {category.name}
+    </TextLink>
+  ));
 }
 
 function Column({

@@ -1,7 +1,11 @@
 import "server-only";
 
-import { publicApi, unwrap } from "@/lib/api/client";
+import { connection } from "next/server";
+import { cache } from "react";
+
+import { catalogApi, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
+import { nullWhenDown } from "@/lib/api/unavailable";
 
 export type Product = components["schemas"]["ProductResponse"];
 export type Category = components["schemas"]["CategoryResponse"];
@@ -18,6 +22,14 @@ export type Category = components["schemas"]["CategoryResponse"];
  * so many words that stock is not reserved and a piece leaves the bag if it
  * sells first. The authority on availability is the 409 at checkout, never a
  * badge on a grid.
+ *
+ * Every read waits for `connection()` first, so `next build` never calls the
+ * API. Nothing is lost: each page that shows the catalogue also shows the
+ * header, which reads cookies, so none of them could be prerendered anyway.
+ *
+ * Reads that several components of a page repeat are memoised with `cache()`.
+ * Identical reads otherwise queue behind each other, and with the API down each
+ * one would wait for its own timeout.
  */
 const CATEGORY_TTL = 300;
 const PRODUCT_TTL = 30;
@@ -39,17 +51,30 @@ export type ProductQuery = {
  * status, and the whole set is small enough to be the storefront's navigation
  * in one response.
  */
-export async function listCategories(): Promise<Category[]> {
+export const listCategories = cache(async (): Promise<Category[]> => {
+  await connection();
+
   return unwrap(
-    await publicApi.GET("/categories", {
+    await catalogApi.GET("/categories", {
       next: { revalidate: CATEGORY_TTL, tags: ["categories"] },
     }),
   );
-}
+});
+
+/**
+ * The categories as navigation, for the header and the footer: an empty list
+ * when the API is down, since a page with fewer links is still the page.
+ */
+export const listNavigation = cache(
+  async (): Promise<Category[]> =>
+    (await nullWhenDown(listCategories())) ?? [],
+);
 
 export async function listProducts(query: ProductQuery = {}) {
+  await connection();
+
   return unwrap(
-    await publicApi.GET("/products", {
+    await catalogApi.GET("/products", {
       params: { query },
       next: { revalidate: PRODUCT_TTL, tags: ["products"] },
     }),
@@ -63,18 +88,22 @@ export async function listProducts(query: ProductQuery = {}) {
  * the same way for both so that probing slugs cannot reveal an unreleased
  * product.
  */
-export async function getProduct(idOrSlug: string): Promise<Product | null> {
-  const result = await publicApi.GET("/products/{idOrSlug}", {
-    params: { path: { idOrSlug } },
-    next: { revalidate: PRODUCT_TTL, tags: ["products", `product:${idOrSlug}`] },
-  });
+export const getProduct = cache(
+  async (idOrSlug: string): Promise<Product | null> => {
+    await connection();
 
-  if (result.response.status === 404) {
-    return null;
-  }
+    const result = await catalogApi.GET("/products/{idOrSlug}", {
+      params: { path: { idOrSlug } },
+      next: { revalidate: PRODUCT_TTL, tags: ["products", `product:${idOrSlug}`] },
+    });
 
-  return unwrap(result);
-}
+    if (result.response.status === 404) {
+      return null;
+    }
+
+    return unwrap(result);
+  },
+);
 
 /**
  * How many pieces the store has, for the header of the catalogue and the

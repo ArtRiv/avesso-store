@@ -15,10 +15,10 @@ import Link from "next/link";
  */
 export default function RootError({
   error,
-  reset,
+  retry,
 }: {
   error: Error & { digest?: string };
-  reset: () => void;
+  retry: () => void;
 }) {
   return (
     <main className="flex flex-1 flex-col items-center justify-center gap-8 px-8 py-24 text-center">
@@ -36,7 +36,7 @@ export default function RootError({
       <div className="flex gap-4">
         <button
           type="button"
-          onClick={reset}
+          onClick={retry}
           className="type-meta border border-ink px-6 py-3 hover:bg-ink hover:text-paper"
         >
           Tentar de novo

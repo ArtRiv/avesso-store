@@ -6,9 +6,11 @@ import {
   FilterResults,
   FilterWaitBar,
 } from "@/components/filter-navigation";
+import { CatalogUnavailable } from "@/components/catalog-unavailable";
 import { ProductTile } from "@/components/product-tile";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
+import { nullWhenDown } from "@/lib/api/unavailable";
 import { cn } from "@/lib/utils";
 import { countProducts, listCategories, listProducts } from "@/lib/catalog";
 import {
@@ -37,16 +39,22 @@ export const metadata: Metadata = {
 export default async function CatalogPage(props: PageProps<"/catalogo">) {
   const filters = parseFilters(await props.searchParams);
 
-  const [page, categories, totalCount, bandCounts] = await Promise.all([
-    listProducts(toProductQuery(filters)),
-    listCategories(),
-    // "Todas as peças" has to agree with the grid, so it is counted with the
-    // price band applied and only the category dropped.
-    countProducts({ ...toProductQuery(filters), category: undefined }),
-    countBands(filters),
-  ]);
+  const catalog = await nullWhenDown(readCatalog(filters));
 
-  const scopedCategories = await scopeCategoryCounts(filters, categories);
+  if (!catalog) {
+    return (
+      <>
+        <SiteHeader />
+        <main className="flex flex-1 flex-col gap-12 px-6 pt-12 pb-24 md:px-12 lg:px-24 lg:pt-16">
+          <h1 className="text-h1">Catálogo</h1>
+          <CatalogUnavailable />
+        </main>
+        <SiteFooter />
+      </>
+    );
+  }
+
+  const { page, scopedCategories, totalCount, bandCounts } = catalog;
   const lastPage = Math.max(1, Math.ceil(page.total / PER_PAGE));
 
   return (
@@ -110,6 +118,25 @@ export default async function CatalogPage(props: PageProps<"/catalogo">) {
       <SiteFooter />
     </>
   );
+}
+
+/** Everything the screen counts and lists. It is shown whole or not at all. */
+async function readCatalog(filters: CatalogFilters) {
+  const [page, categories, totalCount, bandCounts] = await Promise.all([
+    listProducts(toProductQuery(filters)),
+    listCategories(),
+    // "Todas as peças" has to agree with the grid, so it is counted with the
+    // price band applied and only the category dropped.
+    countProducts({ ...toProductQuery(filters), category: undefined }),
+    countBands(filters),
+  ]);
+
+  return {
+    page,
+    totalCount,
+    bandCounts,
+    scopedCategories: await scopeCategoryCounts(filters, categories),
+  };
 }
 
 function EmptyResult({ filters }: { filters: CatalogFilters }) {

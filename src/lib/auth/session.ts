@@ -68,14 +68,15 @@ export class SessionExpiredError extends Error {
 /**
  * An API client bound to the current customer, or null when nobody is signed
  * in. For pages that show more when there is a session and still render when
- * there is not — the header's sacola count, for one.
+ * there is not — the header's sacola count, for one, which also passes a
+ * shorter limit than the default.
  */
-export async function customerApi(): Promise<ReturnType<
-  typeof apiAs
-> | null> {
+export async function customerApi(
+  limitMs?: number,
+): Promise<ReturnType<typeof apiAs> | null> {
   const token = await getAccessToken();
 
-  return token ? apiAs(token) : null;
+  return token ? apiAs(token, limitMs) : null;
 }
 
 /**

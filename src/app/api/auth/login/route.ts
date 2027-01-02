@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import type { NextRequest } from "next/server";
 
-import { apiAs, publicApi, unwrap } from "@/lib/api/client";
+import { apiAs, BRIEF_MS, publicApi, unwrap } from "@/lib/api/client";
 import {
   badRequest,
   errorResponse,
@@ -56,7 +56,9 @@ export async function POST(request: NextRequest) {
       }),
     );
 
-    const userApi = apiAs(pair.accessToken);
+    // Brief from here on: the API has just answered, and neither of these is
+    // worth holding up a sign-in that already worked.
+    const userApi = apiAs(pair.accessToken, BRIEF_MS);
     let name: string | null = null;
     try {
       const me = unwrap(await userApi.GET("/auth/me"));
@@ -95,7 +97,7 @@ export async function POST(request: NextRequest) {
  */
 async function hasBackOffice(accessToken: string): Promise<boolean> {
   try {
-    return (await probeAdminAccess(apiAs(accessToken))) === "granted";
+    return (await probeAdminAccess(apiAs(accessToken, BRIEF_MS))) === "granted";
   } catch {
     return false;
   }

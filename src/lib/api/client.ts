@@ -23,14 +23,30 @@ if (!API_URL) {
 }
 
 /**
- * No timeout is configured anywhere, deliberately. The backend is on Render's
- * free tier: it hibernates after 15 minutes idle and takes about a minute to
- * wake, so the first request after a quiet period looks frozen and is not.
- * A 10s timeout here would turn that into an error the store cannot recover
- * from, and the documented instruction is not to work around the cold start
- * but to keep loading states honest.
+ * How long a call may take. Every client below has one of these two limits.
+ *
+ * The backend is on Render's free tier: it sleeps after 15 minutes idle and
+ * takes about 55 seconds to wake. Signing in or paying is worth that wait, and
+ * PATIENT_MS outlasts it. A page that can show something without the answer
+ * uses BRIEF_MS, and its request is still what wakes the API for the next one.
+ *
+ * Nothing here retries. A write that ran out of time may have been done, so
+ * sending it again is the customer's decision — see src/lib/auth/api-response.ts.
  */
-export const publicApi = createClient<paths>({ baseUrl: API_URL });
+export const PATIENT_MS = 75_000;
+export const BRIEF_MS = 5_000;
+
+/** Signing in, creating an account, looking up a CEP: no token, no cache. */
+export const publicApi = createClient<paths>({
+  baseUrl: API_URL,
+  fetch: fetchWithin(PATIENT_MS),
+});
+
+/** The public catalogue, which src/lib/catalog.ts reads through Next's cache. */
+export const catalogApi = createClient<paths>({
+  baseUrl: API_URL,
+  fetch: fetchWithin(BRIEF_MS),
+});
 
 /**
  * A client carrying one customer's access token.
@@ -41,12 +57,48 @@ export const publicApi = createClient<paths>({ baseUrl: API_URL });
  * reading another's. The public catalogue is a different client for exactly
  * this reason.
  */
-export function apiAs(accessToken: string) {
+export function apiAs(accessToken: string, limitMs = PATIENT_MS) {
   return createClient<paths>({
     baseUrl: API_URL,
+    fetch: fetchWithin(limitMs),
     cache: "no-store",
     headers: { Authorization: `Bearer ${accessToken}` },
   });
+}
+
+/**
+ * `fetch`, ended after `limitMs` whatever it does with the signal.
+ *
+ * The signal is what closes the connection, and alone it is not enough: once
+ * Next has wrapped the request again, Node sometimes misses the abort and the
+ * call hangs for minutes. `pnpm test:outage` sees that within a few requests.
+ * So the same timer also rejects here, and the caller always gets an answer.
+ */
+function fetchWithin(limitMs: number) {
+  return (request: Request): Promise<Response> => {
+    const controller = new AbortController();
+    const limit = new Promise<never>((_, reject) => {
+      setTimeout(() => {
+        const reason = new DOMException(
+          `No answer in ${limitMs} ms`,
+          "TimeoutError",
+        );
+
+        controller.abort(reason);
+        reject(reason);
+      }, limitMs).unref();
+    });
+
+    // openapi-fetch leaves the cache settings on the request, and Next only
+    // looks for them in the options when there are any. Without this line the
+    // catalogue is not cached at all.
+    const { next } = request as { next?: NextFetchRequestConfig };
+
+    return Promise.race([
+      fetch(request, { signal: controller.signal, next }),
+      limit,
+    ]);
+  };
 }
 
 type FetchResult<T> =

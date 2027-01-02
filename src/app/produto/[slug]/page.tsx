@@ -6,6 +6,7 @@ import { ProductTile } from "@/components/product-tile";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { TextLink } from "@/components/text-link";
+import { nullWhenDown } from "@/lib/api/unavailable";
 import { peekCart } from "@/lib/cart";
 import { formatBRL } from "@/lib/format";
 import { getProduct, listProducts, type Product } from "@/lib/catalog";
@@ -214,12 +215,11 @@ async function findRelated(product: Product): Promise<Product[]> {
     return [];
   }
 
-  const page = await listProducts({
-    category: category.slug,
-    perPage: RELATED_COUNT + 1,
-  });
+  const page = await nullWhenDown(
+    listProducts({ category: category.slug, perPage: RELATED_COUNT + 1 }),
+  );
 
-  return page.items
+  return (page?.items ?? [])
     .filter((item) => item.id !== product.id)
     .slice(0, RELATED_COUNT);
 }

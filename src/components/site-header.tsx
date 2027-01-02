@@ -1,11 +1,12 @@
 import Link from "next/link";
+import { Suspense } from "react";
 
 import { AccountMenu } from "@/components/account-menu";
 import { AccountIcon, BagIcon, SearchIcon } from "@/components/icons";
 import { MobileMenu } from "@/components/mobile-menu";
 import { StoreLogo } from "@/components/store-logo";
 import { textLinkClass } from "@/components/text-link";
-import { listCategories } from "@/lib/catalog";
+import { listNavigation } from "@/lib/catalog";
 import { peekCart } from "@/lib/cart";
 import { hasSession, sessionProfile } from "@/lib/auth/session";
 import { cn } from "@/lib/utils";
@@ -19,16 +20,15 @@ import { cn } from "@/lib/utils";
  * store's navigation and the backend keeps them unpaginated for exactly this
  * purpose; hard-coding four names here would mean a fifth category never
  * appearing in the header of the store that owns it.
+ *
+ * Whatever comes from the API arrives in its own time. A page that has nothing
+ * to do with the catalogue must not wait for it to show its text.
  */
 export async function SiteHeader() {
-  const [categories, signedIn, profile, cart] = await Promise.all([
-    listCategories(),
+  const [signedIn, profile] = await Promise.all([
     hasSession(),
     sessionProfile(),
-    peekCart(),
   ]);
-  // No count for a visitor: there is no guest cart, and zero would claim one.
-  const itemCount = cart?.itemCount ?? null;
 
   return (
     <header className="flex h-20 flex-none items-center justify-between border-b border-hairline px-6 md:px-12 lg:px-24">
@@ -41,15 +41,9 @@ export async function SiteHeader() {
         </Link>
 
         <nav className="hidden gap-8 lg:flex">
-          {categories.map((category) => (
-            <Link
-              key={category.id}
-              href={`/catalogo?categoria=${category.slug}`}
-              className={cn(textLinkClass, "type-meta")}
-            >
-              {category.name}
-            </Link>
-          ))}
+          <Suspense>
+            <CategoryLinks />
+          </Suspense>
         </nav>
       </div>
 
@@ -82,23 +76,52 @@ export async function SiteHeader() {
           </Link>
         )}
 
-        {/* The count comes from the API, not from summing quantities here —
-            that is what `itemCount` on GET /cart exists for. */}
         <Link
           href="/sacola"
           className={cn(textLinkClass, "type-meta flex items-center gap-2")}
         >
           <BagIcon />
-          <span className="hidden md:inline">
-            {itemCount === null ? "Sacola" : `Sacola (${itemCount})`}
-          </span>
-          <span className="md:hidden">
-            {itemCount === null ? "" : `(${itemCount})`}
+          <span>
+            <span className="hidden md:inline">Sacola</span>
+            {/* No count for a visitor: there is no guest cart, and zero would
+                claim one. */}
+            {signedIn ? (
+              <Suspense
+                // Holds the place of one digit, so the links beside it stay put.
+                fallback={<span className="invisible md:ml-[1ch]">(0)</span>}
+              >
+                <BagCount />
+              </Suspense>
+            ) : null}
           </span>
         </Link>
 
-        <MobileMenu categories={categories} />
+        <MobileMenu categories={listNavigation()} />
       </div>
     </header>
   );
+}
+
+async function CategoryLinks() {
+  const categories = await listNavigation();
+
+  return categories.map((category) => (
+    <Link
+      key={category.id}
+      href={`/catalogo?categoria=${category.slug}`}
+      className={cn(textLinkClass, "type-meta")}
+    >
+      {category.name}
+    </Link>
+  ));
+}
+
+/**
+ * The count comes from the API, not from summing quantities here — that is what
+ * `itemCount` on GET /cart exists for.
+ */
+async function BagCount() {
+  const cart = await peekCart();
+
+  return cart ? ` (${cart.itemCount})` : null;
 }

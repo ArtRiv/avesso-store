@@ -2,11 +2,13 @@
 
 import Link from "next/link";
 import { Dialog } from "radix-ui";
-import { useState } from "react";
+import { Suspense, use, useState } from "react";
 
 import { StoreLogo } from "@/components/store-logo";
 import { textLinkClass } from "@/components/text-link";
 import { cn } from "@/lib/utils";
+
+type Categories = Promise<{ id: string; name: string; slug: string }[]>;
 
 /**
  * Mobile navigation menu for the storefront.
@@ -15,11 +17,7 @@ import { cn } from "@/lib/utils";
  * header's main nav. It follows the design's "no icon library" rule by using
  * plain text "Menu" and "Fechar" triggers.
  */
-export function MobileMenu({
-  categories,
-}: {
-  categories: { id: string; name: string; slug: string }[];
-}) {
+export function MobileMenu({ categories }: { categories: Categories }) {
   const [open, setOpen] = useState(false);
 
   return (
@@ -46,16 +44,12 @@ export function MobileMenu({
               Todas as peças
             </Link>
             <div className="h-px w-full bg-hairline" />
-            {categories.map((category) => (
-              <Link
-                key={category.id}
-                href={`/catalogo?categoria=${category.slug}`}
-                className={cn(textLinkClass, "text-h3")}
-                onClick={() => setOpen(false)}
-              >
-                {category.name}
-              </Link>
-            ))}
+            <Suspense>
+              <CategoryLinks
+                categories={categories}
+                onNavigate={() => setOpen(false)}
+              />
+            </Suspense>
           </nav>
 
           <div className="mt-auto pt-8">
@@ -67,4 +61,23 @@ export function MobileMenu({
       </Dialog.Portal>
     </Dialog.Root>
   );
+}
+
+function CategoryLinks({
+  categories,
+  onNavigate,
+}: {
+  categories: Categories;
+  onNavigate: () => void;
+}) {
+  return use(categories).map((category) => (
+    <Link
+      key={category.id}
+      href={`/catalogo?categoria=${category.slug}`}
+      className={cn(textLinkClass, "text-h3")}
+      onClick={onNavigate}
+    >
+      {category.name}
+    </Link>
+  ));
 }

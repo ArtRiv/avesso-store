@@ -2,7 +2,7 @@ import "server-only";
 
 import { cache } from "react";
 
-import { unwrap } from "@/lib/api/client";
+import { BRIEF_MS, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import { customerApi } from "@/lib/auth/session";
 
@@ -20,7 +20,7 @@ type Cart = components["schemas"]["CartResponse"];
  * Memoised per render, so every reader on a page shares one request.
  */
 export const peekCart = cache(async (): Promise<Cart | null> => {
-  const api = await customerApi();
+  const api = await customerApi(BRIEF_MS);
 
   if (!api) {
     return null;

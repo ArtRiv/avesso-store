@@ -25,9 +25,19 @@ const GATEWAY_FALLBACK =
 const SHARED: StatusCopy = {
   429: "Muitas tentativas. Aguarde um momento antes de tentar de novo.",
   503: "O serviço está indisponível no momento. Tente novamente em instantes.",
+  // Ours, not the backend's: the time ran out. A write may have been done all
+  // the same, so the copy sends the person to look before they repeat it.
+  504: "O servidor demorou demais para responder. Recarregue a página e confira antes de tentar de novo.",
 };
 
 export function errorResponse(error: unknown, copy: StatusCopy): NextResponse {
+  if (error instanceof Error && error.name === "TimeoutError") {
+    return NextResponse.json(
+      { error: copy[504] ?? SHARED[504] },
+      { status: 504 },
+    );
+  }
+
   if (!(error instanceof ApiError)) {
     return NextResponse.json({ error: GATEWAY_FALLBACK }, { status: 502 });
   }

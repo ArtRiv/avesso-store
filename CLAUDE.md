@@ -58,11 +58,11 @@ pnpm typecheck
 pnpm test
 pnpm build
 pnpm test:e2e   # Playwright against a mock backend; touches no database
+pnpm test:outage  # build, pages and recovery with an API that never answers
 ```
 
-`pnpm build` needs `API_URL` and a running API, because it prerenders the home
-page. Without one, run `node e2e/mock-backend.mjs` in the background and build
-with `API_URL=http://localhost:3099`.
+`pnpm build` needs `API_URL` to be set and never calls it. `pnpm test:outage`
+builds too, and needs ports 3099 and 5173 free.
 
 `pnpm test:e2e:legacy` is different: it writes to a real backend. Ask first.
 

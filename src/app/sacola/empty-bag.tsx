@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { ProductTile } from "@/components/product-tile";
 import { Button } from "@/components/ui/button";
+import { nullWhenDown } from "@/lib/api/unavailable";
 import { countProducts } from "@/lib/catalog";
 import { pickFeatured } from "@/lib/featured";
 
@@ -10,19 +11,20 @@ import { pickFeatured } from "@/lib/featured";
  * Exibe contagem de peças disponíveis no catálogo e sugestões de produtos em destaque.
  */
 export async function EmptyBag() {
-  const [total, featured] = await Promise.all([
-    countProducts(),
-    pickFeatured(),
-  ]);
+  const [total, featured] = (await nullWhenDown(
+    Promise.all([countProducts(), pickFeatured()]),
+  )) ?? [null, []];
 
   return (
     <section className="flex flex-col items-center gap-16 px-6 py-16 text-center md:px-12 lg:p-24">
       <div className="flex flex-col items-center gap-6">
         <h1 className="text-h1">Sua sacola está vazia</h1>
 
-        <p className="type-meta text-muted">
-          {total} {total === 1 ? "peça disponível" : "peças disponíveis"}
-        </p>
+        {total === null ? null : (
+          <p className="type-meta text-muted">
+            {total} {total === 1 ? "peça disponível" : "peças disponíveis"}
+          </p>
+        )}
 
         <Button asChild>
           <Link href="/catalogo">Ver o catálogo</Link>

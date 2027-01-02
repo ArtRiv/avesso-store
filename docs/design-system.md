@@ -279,6 +279,10 @@ Bandeiras: Visa · Mastercard · Elo · Pix · Boleto
 - Botões são verbos: `Adicionar à sacola`, `Finalizar pedido`, `Calcular frete`.
 - Erro diz o que aconteceu e o que foi feito, nessa ordem.
 - Nada de lorem ipsum.
+- Catálogo fora do ar não é erro do cliente: no lugar das peças entram `As peças
+  não carregaram`, a promessa de que a página tenta de novo sozinha, a barra de
+  espera durante a tentativa e um botão secundário `Tentar de novo`. O resto da
+  página continua de pé.
 
 ## 7. Proibido
 

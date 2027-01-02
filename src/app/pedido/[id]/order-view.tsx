@@ -214,6 +214,8 @@ export function OrderView({
     (order.paymentUrl === null || cancelledAtProvider || gaveUp);
   const waitingCard =
     order.status === "CREATED" && !needsPayment && !hasPix && !hold;
+  /** The provider has the money: nothing left to pay, and nothing to cancel. */
+  const awaiting = hold?.code === "PAYMENT_AWAITING_CONFIRMATION";
   /** The money may be on its way: nothing says the payment was given up. */
   const maybePaid =
     backFromGateway || (order.paymentUrl !== null && !cancelledAtProvider);
@@ -236,6 +238,17 @@ export function OrderView({
     }
 
     return null;
+  }
+
+  /** Puts the reason in the place of what it takes away, and looks again. */
+  function showHold(held: Hold) {
+    payment.forgetDocument();
+    // The control that had the focus goes away with the form or the question.
+    flushSync(() => {
+      setHold(held);
+      setRound((current) => current + 1);
+    });
+    holdRef.current?.focus();
   }
 
   function showCancelled(next: Order) {
@@ -289,8 +302,7 @@ export function OrderView({
       const held = await holdFrom(response);
 
       if (held) {
-        flushSync(() => setHold(held));
-        holdRef.current?.focus();
+        showHold(held);
 
         return;
       }
@@ -349,13 +361,7 @@ export function OrderView({
       const held = await holdFrom(response);
 
       if (held) {
-        payment.forgetDocument();
-        // The form goes away with the button that had the focus.
-        flushSync(() => {
-          setHold(held);
-          setRound((current) => current + 1);
-        });
-        holdRef.current?.focus();
+        showHold(held);
 
         return;
       }
@@ -414,7 +420,7 @@ export function OrderView({
         {HEADING[order.status]}
       </h1>
 
-      {hasPix && order.status === "CREATED" ? (
+      {hasPix && order.status === "CREATED" && !awaiting ? (
         <PixPaymentBlock
           order={order}
           checking={checking}
@@ -515,9 +521,7 @@ export function OrderView({
         </p>
       ) : null}
 
-      {/* Not offered once the money is known to be on its way. */}
-      {order.status === "CREATED" &&
-      hold?.code !== "PAYMENT_AWAITING_CONFIRMATION" ? (
+      {order.status === "CREATED" && !awaiting ? (
         <CancelOrder
           mayBeCharged={mayBeCharged}
           busy={cancelling}

@@ -884,6 +884,9 @@ const server = http.createServer(async (req, res) => {
     if (verb === 'cancel' && ord.status !== 'CREATED') {
       return sendJson(res, 409, { statusCode: 409, error: 'Conflict', message: 'Only CREATED orders can be cancelled' });
     }
+    if (verb === 'cancel' && sessions.has(ord.id) && payments.session === 'paid') {
+      return sendJson(res, 409, { statusCode: 409, error: 'Conflict', code: 'PAYMENT_AWAITING_CONFIRMATION', message: 'Already paid at the provider' });
+    }
 
     if (verb === 'mark-paid') {
       ord.status = 'PAID';

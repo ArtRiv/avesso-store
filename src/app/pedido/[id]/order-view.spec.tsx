@@ -531,19 +531,71 @@ describe("cancelling an unpaid order", () => {
     expect(screen.queryByRole("button", { name: "Cancelar pedido" })).toBeNull();
   });
 
-  it("takes the payment form away while the confirmation is on its way", async () => {
-    view(
-      unpaid,
+  describe("when the payment was made and only its confirmation is late", () => {
+    const awaiting = () =>
       Response.json(
         { error: "O pagamento já foi feito.", code: "PAYMENT_AWAITING_CONFIRMATION" },
         { status: 409 },
-      ),
+      );
+
+    it.each([
+      ["unpaid", unpaid],
+      ["sent to the gateway", { ...unpaid, paymentUrl: "https://gateway.test/1" }],
+      ["PIX", mockPixOrder],
+    ])("shows it as being confirmed (%s)", async (_, order) => {
+      view(order, awaiting());
+
+      await confirmCancel();
+
+      expect(await screen.findByText("O pagamento já foi feito.")).toHaveFocus();
+      expect(screen.getByText("Confirmando o pagamento")).toBeInTheDocument();
+      expect(screen.getByRole("progressbar")).toBeInTheDocument();
+      expect(screen.queryByRole("alert")).toBeNull();
+      // Nothing left to pay with, and nothing left to cancel with.
+      expect(screen.queryAllByRole("button")).toEqual([]);
+      expect(screen.queryByText("Pagamento via PIX")).toBeNull();
+    });
+
+    it("looks for the confirmation again after it had stopped", async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+
+      try {
+        const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+        let found: Order = unpaid;
+        view(unpaid);
+        global.fetch = vi.fn((url: string) =>
+          Promise.resolve(url.endsWith("/cancel") ? awaiting() : Response.json(found)),
+        ) as unknown as typeof fetch;
+        await act(() => vi.advanceTimersByTimeAsync(75_000));
+
+        await user.click(open());
+        await user.click(screen.getByRole("button", { name: "Sim, cancelar" }));
+        await screen.findByText("O pagamento já foi feito.");
+
+        found = { ...unpaid, status: "PAID", paidAt: new Date().toISOString() };
+        await act(() => vi.advanceTimersByTimeAsync(3_000));
+
+        expect(screen.queryByText("O pagamento já foi feito.")).toBeNull();
+        expect(screen.getByText(/Entrega estimada/)).toBeInTheDocument();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+  });
+
+  it("gives the reason of any other refusal, and keeps the order", async () => {
+    view(
+      unpaid,
+      Response.json({ error: "Este pedido não pode mais ser cancelado." }, { status: 409 }),
+      Response.json(unpaid),
     );
 
     await confirmCancel();
 
-    expect(await screen.findByText("O pagamento já foi feito.")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Cancelar pedido" })).toBeNull();
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Este pedido não pode mais ser cancelado.",
+    );
+    expect(open()).toBeEnabled();
   });
 
   it("says the API is busy and keeps the order", async () => {

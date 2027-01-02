@@ -234,7 +234,9 @@ que outra será aceita, se houver, e o e-mail da loja.
 *Cancelar*: enquanto o pedido não está pago, `Cancelar pedido` fica abaixo do
 resumo, em botão discreto, e pergunta ali mesmo antes de cancelar, como o
 `Esvaziar sacola`. Se um pagamento pode estar a caminho, a pergunta diz para não
-cancelar quem já pagou. Some quando o processador confirma que recebeu.
+cancelar quem já pagou. Se o processador já recebeu, a página volta a
+*Aguardando*, com "O pagamento já foi feito e a confirmação está a caminho.", e
+não oferece mais pagar nem cancelar.
 *A caminho*: o h1 vira `Seu pedido está a caminho`, com o `Código de rastreio` e
 `Acompanhar a entrega` quando existem. Entregue, cancelado e reembolsado também
 têm h1 próprio: `Pedido entregue`, `Pedido cancelado`, `Pedido reembolsado`.

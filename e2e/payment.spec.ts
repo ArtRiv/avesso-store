@@ -315,6 +315,27 @@ test.describe("cancelar um pedido sem pagamento, a 375px", () => {
     await expectNoSidewaysScroll(page);
   });
 
+  test("com o pagamento já feito, volta a esperar a confirmação", async ({ page, request }) => {
+    await openCheckout(page, request);
+    await documentField(page).fill(CPF);
+    await finish(page).click();
+    await expect(page.getByAltText("QR Code PIX")).toBeVisible({ timeout: 15_000 });
+
+    await setPayments(request, { session: "paid" });
+    await cancel(page).click();
+    await confirm(page).click();
+
+    const main = page.getByRole("main");
+    await expect(page.getByText(/O pagamento já foi feito/)).toBeFocused();
+    await expect(main.getByRole("progressbar", { name: "Confirmando o pagamento" })).toBeVisible();
+    await expect(main.getByRole("button")).toHaveCount(0);
+    await expect(page.getByAltText("QR Code PIX")).toHaveCount(0);
+    await expectNoSidewaysScroll(page);
+
+    await request.post(`${MOCK}/orders/${page.url().split("/").pop() ?? ""}/mark-paid`, { data: {} });
+    await expect(page.getByText(/Entrega estimada/)).toBeVisible({ timeout: 15_000 });
+  });
+
   test("pago enquanto isso, diz que não cancelou", async ({ page, request }) => {
     await openUnpaidOrder(page, request);
     await cancel(page).click();

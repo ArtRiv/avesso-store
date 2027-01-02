@@ -843,6 +843,8 @@ export interface paths {
          *
          *     Only a CREATED order can be cancelled. A PAID one is a 409 — giving money back is a different event with its own route and its own permission (POST /orders/{id}/refund). SHIPPED and DELIVERED are never cancellable.
          *
+         *     When the order has a payment session, the provider is asked about it first. If it was already paid the answer is 409 and nothing changes: only the confirmation is late. If the provider does not answer, the order is cancelled.
+         *
          *     Note the two failure codes: a caller who cannot **see** the order gets 404, while one who can see it but may not cancel it gets 403.
          */
         post: operations["OrdersController_cancel"];
@@ -1598,7 +1600,7 @@ export interface components {
              */
             error: string;
             /**
-             * @description Present only where the status alone is ambiguous. `PAYMENT_METHOD_UNAVAILABLE`: this store has no gateway for the payment method, so the buyer has to pick another one; retrying never helps. `BUYER_DOCUMENT_REQUIRED`: the payment method needs the CPF or CNPJ of the buyer; ask for it and send it as `buyerDocument`. `PAYMENT_AWAITING_CONFIRMATION`: the order was already paid at the provider and only the confirmation is late, so show it as being confirmed and never ask for another payment. `PAYMENT_GATEWAY_OFF`: the order has a payment that may still be made at a gateway this store no longer uses, so no other can be issued yet, by any method; see `retryAfter`. `EMAIL_NOT_VERIFIED`: the password is right but the address was never confirmed; offer to resend the verification e-mail.
+             * @description Present only where the status alone is ambiguous. `PAYMENT_METHOD_UNAVAILABLE`: this store has no gateway for the payment method, so the buyer has to pick another one; retrying never helps. `BUYER_DOCUMENT_REQUIRED`: the payment method needs the CPF or CNPJ of the buyer; ask for it and send it as `buyerDocument`. `PAYMENT_AWAITING_CONFIRMATION`: the order was already paid at the provider and only the confirmation is late, so show it as being confirmed and never ask for another payment; it cannot be cancelled either. `PAYMENT_GATEWAY_OFF`: the order has a payment that may still be made at a gateway this store no longer uses, so no other can be issued yet, by any method; see `retryAfter`. `EMAIL_NOT_VERIFIED`: the password is right but the address was never confirmed; offer to resend the verification e-mail.
              * @enum {string}
              */
             code?: "PAYMENT_METHOD_UNAVAILABLE" | "BUYER_DOCUMENT_REQUIRED" | "PAYMENT_AWAITING_CONFIRMATION" | "PAYMENT_GATEWAY_OFF" | "EMAIL_NOT_VERIFIED";
@@ -5172,9 +5174,20 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description The order is not CREATED. PAID orders are refunded, not cancelled; SHIPPED and DELIVERED are final. */
+            /** @description The order is not CREATED (PAID orders are refunded, not cancelled; SHIPPED and DELIVERED are final), or the provider reports its session as already completed (`code: PAYMENT_AWAITING_CONFIRMATION`). */
             409: {
                 headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limit exceeded — this route allows 30 requests per minute. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {

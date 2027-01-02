@@ -100,17 +100,17 @@ export async function apiFetch(
 }
 
 /** The JSON body these routes return when they refuse. */
-type ProblemBody = { error?: string; code?: string };
+type ProblemBody = { error?: string; code?: string; retryAfter?: string };
 
 /**
- * The API's code for a refusal the status alone does not explain, or null.
- * Leaves the response readable.
+ * What came with a refusal, for the ones whose status alone does not explain
+ * them. Empty without a JSON body. Leaves the response readable.
  */
-export async function problemCode(response: Response): Promise<string | null> {
+export async function problemDetails(response: Response): Promise<ProblemBody> {
   try {
-    return ((await response.clone().json()) as ProblemBody).code ?? null;
+    return (await response.clone().json()) as ProblemBody;
   } catch {
-    return null;
+    return {};
   }
 }
 

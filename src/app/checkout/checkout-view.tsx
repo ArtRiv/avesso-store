@@ -350,6 +350,8 @@ export function CheckoutView({
         return;
       }
 
+      payment.forgetDocument();
+
       const order = (await response.json()) as PlacedOrder;
 
       leaving = true;
@@ -801,17 +803,17 @@ function ConflictRow({
   gone: boolean;
 }) {
   return (
-    <div className="grid grid-cols-[64px_1fr_160px_120px] items-center gap-6 border-b border-hairline py-5">
+    <div className="grid grid-cols-[64px_1fr] items-center gap-x-4 gap-y-2 border-b border-hairline py-5 md:grid-cols-[64px_1fr_160px_120px] md:gap-6">
       <ProductImage
         slug={item.product.slug}
         name={item.product.name}
         imageUrls={imageUrls}
         sizes="64px"
         showLabel={false}
-        className={cn("w-16", gone && "grayscale")}
+        className={cn("row-span-3 w-16 md:row-span-1", gone && "grayscale")}
       />
 
-      <div className="flex flex-col gap-2">
+      <div className="flex min-w-0 flex-col gap-2">
         <span className={cn("text-body", gone && "text-clay")}>
           {item.product.name}
         </span>
@@ -820,10 +822,12 @@ function ConflictRow({
         </span>
       </div>
 
-      <div>{gone ? <Badge tone="clay">Esgotado</Badge> : null}</div>
+      <div className={cn(!gone && "max-md:hidden")}>
+        {gone ? <Badge tone="clay">Esgotado</Badge> : null}
+      </div>
 
       <span
-        className={cn("type-price text-right", gone && "text-muted line-through")}
+        className={cn("type-price md:text-right", gone && "text-muted line-through")}
       >
         {formatBRL(item.product.priceCents * item.quantity)}
       </span>

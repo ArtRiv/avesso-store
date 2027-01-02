@@ -210,9 +210,17 @@ Status/Itens/Frete/Total, `Ver meus pedidos`.
 agosto`, nota sobre rastreio, mesma tabela com Status `Pago`.
 *Pagamento pendente*: a mesma escolha de forma e o mesmo campo de documento do
 checkout, um bloco por linha, e `Pagar pedido`. Um PIX novo aparece na própria
-página.
+página, que o acompanha por dez minutos.
+*Ainda confirmando*: passado um minuto sem confirmação de um cartão, a mesma
+escolha aparece, com "Se você já pagou, não precisa fazer nada" e sem dizer que
+nada foi cobrado. Se o processador já tem o pagamento, a página volta a
+*Aguardando*, com "O pagamento já foi feito e a confirmação está a caminho.".
+*Pagamento em espera*: quando a tentativa anterior é de um processador desligado
+e ainda pode ser paga, uma frase diz isso no lugar do formulário, com a data em
+que outra será aceita, se houver, e o e-mail da loja.
 
-**10 — Conflito de estoque**: item removido marcado em clay com nome e
+**10 — Conflito de estoque** (no celular, badge e preço descem para baixo do
+nome): item removido marcado em clay com nome e
 preço riscados e `filter:grayscale(1)` · banner no topo do resumo com
 borda `clay`, rótulo meta `Sacola atualizada` e o texto "A Camiseta
 Listrada Marinho esgotou enquanto você finalizava. Removemos da sacola —

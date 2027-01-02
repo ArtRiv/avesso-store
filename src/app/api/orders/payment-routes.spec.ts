@@ -121,6 +121,49 @@ describe.each(routes)("%s", (_, call) => {
   });
 });
 
+describe("paying an order that cannot be paid now", () => {
+  const pay = async (body: object) => {
+    POST.mockResolvedValue({
+      error: { statusCode: 409, message: "refused", error: "Conflict", ...body },
+      response: new Response(null, { status: 409 }),
+    });
+    const response = await payOrder(request({ paymentMethod: "PIX" }), {
+      params: Promise.resolve({ id: "o1" }),
+    });
+
+    expect(response.status).toBe(409);
+
+    return (await response.json()) as Record<string, string>;
+  };
+
+  it("says that the money is on its way", async () => {
+    const body = await pay({ code: "PAYMENT_AWAITING_CONFIRMATION" });
+
+    expect(body.code).toBe("PAYMENT_AWAITING_CONFIRMATION");
+    expect(body.error).toMatch(/já foi feito/);
+  });
+
+  it("says that an earlier attempt is still open, and until when", async () => {
+    const retryAfter = "2027-01-05T15:30:00.000Z";
+    const body = await pay({ code: "PAYMENT_GATEWAY_OFF", retryAfter });
+
+    expect(body).toMatchObject({ code: "PAYMENT_GATEWAY_OFF", retryAfter });
+    expect(body.error).toMatch(/ainda pode ser paga/);
+  });
+
+  it("leaves out a date it cannot read", async () => {
+    const body = await pay({ code: "PAYMENT_GATEWAY_OFF", retryAfter: "soon" });
+
+    expect(body).not.toHaveProperty("retryAfter");
+  });
+
+  it("does not guess why without a code", async () => {
+    const body = await pay({});
+
+    expect(body.error).toMatch(/situação deste pedido mudou/);
+  });
+});
+
 describe("GET /api/payments/methods", () => {
   it("leaves out a method this store has no words for", async () => {
     catalogGet.mockResolvedValue(

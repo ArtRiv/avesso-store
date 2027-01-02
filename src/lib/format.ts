@@ -43,6 +43,18 @@ export function formatLongDate(date: Date): string {
   return longDate.format(date);
 }
 
+const longDateTime = new Intl.DateTimeFormat("pt-BR", {
+  day: "numeric",
+  month: "long",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
+/** `5 de janeiro às 12:30`, in the reader's own time. */
+export function formatLongDateTime(iso: string): string {
+  return longDateTime.format(new Date(iso));
+}
+
 /**
  * When the parcel should arrive, from the instant the order was paid and the
  * carrier's own estimate.

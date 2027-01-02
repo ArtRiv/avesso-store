@@ -478,7 +478,7 @@ describe("CheckoutView", () => {
     /** Up to a form that only the payment can still hold back. */
     async function fillCheckout(
       paymentMethods: PaymentMethods | null,
-      answers: { order?: Response; methods?: Response } = {},
+      answers: { order?: Response; methods?: Response | Promise<Response> } = {},
     ) {
       const user = userEvent.setup();
       const fetchMock = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>();
@@ -607,6 +607,43 @@ describe("CheckoutView", () => {
       await user.click(screen.getByRole("button", { name: /cartão/i }));
       expect(screen.queryByRole("alert")).toBeNull();
       expect(finish()).toBeEnabled();
+    });
+
+    it("drops a method picked during the reload that did not come back", async () => {
+      let answer: (response: Response) => void = () => undefined;
+      const { user } = await fillCheckout(mockMethods, {
+        order: Response.json(
+          { error: "Escolha outra.", code: "PAYMENT_METHOD_UNAVAILABLE" },
+          { status: 503 },
+        ),
+        methods: new Promise((resolve) => {
+          answer = resolve;
+        }),
+      });
+
+      await user.click(finish());
+      expect(await screen.findByRole("alert")).toHaveTextContent("Escolha outra.");
+      await user.click(screen.getByRole("button", { name: /pix/i }));
+      answer(Response.json({ methods: ["CREDIT_CARD"], requiresBuyerDocument: [] }));
+
+      await waitFor(() => {
+        expect(screen.queryByRole("button", { name: /pix/i })).toBeNull();
+      });
+      expect(finish()).toBeDisabled();
+    });
+
+    it("forgets the document once the order is placed", async () => {
+      const { user, placed } = await fillCheckout(withDocument);
+
+      await user.type(screen.getByLabelText("CPF ou CNPJ"), CPF);
+      await user.click(finish());
+
+      await waitFor(() => {
+        expect(placed()).toHaveLength(1);
+      });
+      await waitFor(() => {
+        expect(screen.getByLabelText("CPF ou CNPJ")).toHaveValue("");
+      });
     });
 
     it.each([

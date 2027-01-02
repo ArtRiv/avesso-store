@@ -26,10 +26,9 @@ import { readPaymentFields } from "@/lib/payment";
 const COPY = {
   400: "Confira o CPF ou CNPJ.",
   404: "Pedido não encontrado.",
-  // Already paid, cancelled, refunded — or the provider says the session has
-  // completed, which means the money is in flight and only the confirmation
-  // is late. Reloading is genuinely the right advice for that last one.
-  409: "Este pedido não está mais aguardando pagamento. Recarregue a página.",
+  // Without a code: paid, cancelled or refunded in the meantime, or another
+  // request to pay it is running. The order itself tells which.
+  409: "A situação deste pedido mudou. Recarregue a página para conferir.",
   429: "Muitas tentativas de pagamento. Aguarde um momento.",
   503: "O processador de pagamento está fora do ar. Seu pedido está guardado — tente novamente em instantes.",
 } as const;

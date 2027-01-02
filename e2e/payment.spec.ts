@@ -123,6 +123,103 @@ for (const width of [375, 1280]) {
   });
 }
 
+test.describe("a 375px", () => {
+  test.use({ viewport: { width: 375, height: 800 } });
+
+  /** On the page of a card order that has an open payment nobody confirmed. */
+  async function openWaitingOrder(page: Page, request: APIRequestContext) {
+    await page.clock.install();
+    await openCheckout(page, request);
+    await method(page, /^Cartão/).click();
+    await finish(page).click();
+    await expect(page.getByText("Confirmando o pagamento").first()).toBeVisible({ timeout: 15_000 });
+    await expectNoSidewaysScroll(page);
+    // Again until it counts: the wait only starts once the page is hydrated.
+    await expect(async () => {
+      await page.clock.fastForward(75_000);
+      await expect(pay(page)).toBeVisible({ timeout: 1_000 });
+    }).toPass();
+  }
+
+  const pay = (page: Page) => page.getByRole("button", { name: "Pagar pedido" });
+
+  test("um tamanho que esgotou no checkout", async ({ page, request }) => {
+    await openCheckout(page, request);
+    await request.post(`${MOCK}/cart/items`, { data: { variantId: "var-moletom-p", quantity: 1 } });
+    await page.reload();
+    await page.locator("#checkout-cep").fill("01310-200");
+    await page.locator("#checkout-number").fill("148");
+    await expect(page.locator('input[name="shipping-option"]').first()).toBeChecked();
+    await documentField(page).fill(CPF);
+
+    await request.post(`${MOCK}/__sell-out`, { data: { variantId: "var-m" } });
+    await finish(page).click();
+
+    await expect(page.getByText("Esgotado")).toBeVisible();
+    await expectNoSidewaysScroll(page);
+  });
+
+  test("um PIX na tela vira pago sem recarregar", async ({ page, request }) => {
+    await openCheckout(page, request);
+    await documentField(page).fill(CPF);
+    await finish(page).click();
+    await expect(page.getByAltText("QR Code PIX")).toBeVisible({ timeout: 15_000 });
+    await expectNoSidewaysScroll(page);
+
+    await request.post(`${MOCK}/orders/${page.url().split("/").pop() ?? ""}/mark-paid`, { data: {} });
+    await expect(page.getByText(/Entrega estimada/)).toBeVisible({ timeout: 15_000 });
+    await expectNoSidewaysScroll(page);
+  });
+
+  test("quem fechou a página do cartão paga de outra forma", async ({ page, request }) => {
+    await openWaitingOrder(page, request);
+    await expectNoSidewaysScroll(page);
+
+    await method(page, /^PIX/).click();
+    await documentField(page).fill(CPF);
+    await pay(page).click();
+
+    await expect(page.getByAltText("QR Code PIX")).toBeVisible();
+    await expectNoSidewaysScroll(page);
+  });
+
+  test("uma forma que saiu do ar no pedido", async ({ page, request }) => {
+    await openWaitingOrder(page, request);
+    await setPayments(request, { methods: ["CREDIT_CARD"], requiresBuyerDocument: [] });
+    await method(page, /^PIX/).click();
+    await documentField(page).fill(CPF);
+    await pay(page).click();
+
+    await expect(page.getByText("Esta forma de pagamento não está mais disponível. Escolha outra.")).toBeVisible();
+    await expect(method(page, /^PIX/)).toHaveCount(0);
+    await expectNoSidewaysScroll(page);
+  });
+
+  test("um pagamento já feito volta a esperar a confirmação", async ({ page, request }) => {
+    await openWaitingOrder(page, request);
+    await setPayments(request, { session: "paid" });
+    await pay(page).click();
+
+    await expect(page.getByText(/O pagamento já foi feito/)).toBeFocused();
+    await expect(pay(page)).toHaveCount(0);
+    await expectNoSidewaysScroll(page);
+  });
+
+  test("uma tentativa em um processador desligado leva ao contato da loja", async ({ page, request }) => {
+    await openWaitingOrder(page, request);
+    await setPayments(request, { session: "gateway-off", retryAfter: "2027-01-05T15:30:00.000Z" });
+    await method(page, /^PIX/).click();
+    await documentField(page).fill(CPF);
+    await pay(page).click();
+
+    await expect(page.getByText(/Ela ainda pode ser paga/)).toBeFocused();
+    await expect(page.getByText(/a partir de 5 de janeiro/)).toBeVisible();
+    await expect(page.getByRole("main").getByRole("link", { name: /@/ })).toBeVisible();
+    await expect(pay(page)).toHaveCount(0);
+    await expectNoSidewaysScroll(page);
+  });
+});
+
 test("cartão segue sem documento", async ({ page, request }) => {
   await openCheckout(page, request);
   await method(page, /^Cartão/).click();

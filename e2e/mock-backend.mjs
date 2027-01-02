@@ -252,8 +252,15 @@ const DEFAULT_PAYMENTS = {
   listed: true,
   /** Falso: o gateway caiu, e o pedido nasce sem como pagar. */
   gatewayUp: true,
+  /** O que houve com a cobrança aberta: 'open', 'paid' ou 'gateway-off'. */
+  session: 'open',
+  /** Quando a cobrança de um gateway desligado deixa de poder ser paga. */
+  retryAfter: undefined,
 };
 let payments = DEFAULT_PAYMENTS;
+
+/** A cobrança aberta de cada pedido, por id. */
+const sessions = new Map();
 
 const PIX_PAYLOAD = '00020126580014br.gov.bcb.pix2536e2e-pix-copia-e-cola-test-payload5204000053039865405169.805802BR5912AVESSO STORE6009SAO PAULO62070503***6304ABCD';
 const PIX_QR = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
@@ -282,7 +289,29 @@ function openPayment(order, paymentMethod) {
     pixPayload: isPix ? PIX_PAYLOAD : null,
     pixQrCode: isPix ? PIX_QR : null,
   });
-  return { mode: 'hosted', url, clientSecret: null, expiresAt: '2027-12-31T00:00:00.000Z' };
+  const payment = { mode: 'hosted', url, clientSecret: null, expiresAt: '2027-12-31T00:00:00.000Z' };
+  sessions.set(order.id, { paymentMethod, payment });
+  return payment;
+}
+
+/** O que POST /orders/:id/pay responde, na ordem em que a API decide. */
+function payOrder(order, body) {
+  const conflict = (extra) => [409, { statusCode: 409, error: 'Conflict', message: 'Cannot be paid', ...extra }];
+  if (order.status !== 'CREATED') return conflict();
+
+  const paymentMethod = body.paymentMethod ?? order.paymentMethod;
+  const open = sessions.get(order.id);
+  if (open && payments.session === 'paid') return conflict({ code: 'PAYMENT_AWAITING_CONFIRMATION' });
+  if (open && payments.session === 'gateway-off') {
+    return conflict({ code: 'PAYMENT_GATEWAY_OFF', retryAfter: payments.retryAfter });
+  }
+  // A cobrança que já existe volta como está, sem pedir o documento de novo.
+  if (open?.paymentMethod === paymentMethod) return [200, { ...order, payment: open.payment }];
+
+  const refusal = paymentRefusal({ ...body, paymentMethod });
+  if (refusal) return refusal;
+  const payment = openPayment(order, paymentMethod);
+  return [200, { ...order, payment }];
 }
 
 function updateCartTotals() {
@@ -477,6 +506,13 @@ const server = http.createServer(async (req, res) => {
       : sendJson(res, 503, { statusCode: 503, error: 'Service Unavailable', message: 'down' });
   }
 
+  // Esgota um tamanho que está na sacola
+  if (path === '/__sell-out' && method === 'POST') {
+    const { variantId } = await parseBody(req);
+    cart.items.find((i) => i.variantId === variantId).variant.stockQuantity = 0;
+    return sendJson(res, 200, cart);
+  }
+
   // Sacola (Cart)
   if (path === '/cart' && method === 'GET') {
     return sendJson(res, 200, cart);
@@ -603,6 +639,9 @@ const server = http.createServer(async (req, res) => {
     const body = await parseBody(req);
     const refusal = paymentRefusal(body);
     if (refusal) return sendJson(res, ...refusal);
+    if (cart.items.some((i) => i.variant.stockQuantity < i.quantity)) {
+      return sendJson(res, 409, { statusCode: 409, error: 'Conflict', message: 'Insufficient stock' });
+    }
     const orderId = `ord-${Date.now().toString().slice(-6)}`;
     const subtotal = cart.itemsSubtotalCents || 14990;
     const shipping = body.quotedShippingCents || 1990;
@@ -750,11 +789,7 @@ const server = http.createServer(async (req, res) => {
     const body = await parseBody(req);
     const ord = orders.find((o) => o.id === path.split('/')[2]);
     if (!ord) return sendJson(res, 404, { statusCode: 404, error: 'Not Found', message: 'Order not found' });
-    const chosen = body.paymentMethod ?? ord.paymentMethod;
-    const refusal = paymentRefusal({ ...body, paymentMethod: chosen });
-    if (refusal) return sendJson(res, ...refusal);
-    const payment = openPayment(ord, chosen);
-    return sendJson(res, 200, { ...ord, payment });
+    return sendJson(res, ...payOrder(ord, body));
   }
 
   // Transições de Pedido (Admin: mark-paid, ship, deliver, cancel, refund)

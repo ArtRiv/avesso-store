@@ -6,7 +6,7 @@ import { flushSync } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { apiFetch, problemCode, problemMessage } from "@/lib/api/browser";
+import { apiFetch, problemDetails, problemMessage } from "@/lib/api/browser";
 import {
   bareDocument,
   formatDocument,
@@ -57,16 +57,24 @@ export function usePaymentChoice(
         ? ((await response.json()) as PaymentMethods)
         : null;
 
-      setOffered(fresh);
+      show(fresh);
 
       return fresh;
     } catch {
-      setOffered(null);
+      show(null);
 
       return null;
     } finally {
       setLoading(false);
     }
+  }
+
+  /** The list can lose the method that was picked while it loaded. */
+  function show(fresh: PaymentMethods | null) {
+    setOffered(fresh);
+    setMethod((current) =>
+      current && fresh?.methods.includes(current) ? current : null,
+    );
   }
 
   async function retry() {
@@ -128,15 +136,13 @@ export function usePaymentChoice(
     response: Response,
     sent: PaymentMethod,
   ): Promise<boolean> {
-    const code = await problemCode(response);
+    const { code } = await problemDetails(response);
 
     if (code === "PAYMENT_METHOD_UNAVAILABLE") {
-      const message = await problemMessage(response);
-
+      setNotice(await problemMessage(response));
       setMethod(null);
-      await load();
-      setNotice(message);
       groupRef.current?.focus();
+      await load();
 
       return true;
     }
@@ -158,6 +164,12 @@ export function usePaymentChoice(
     return false;
   }
 
+  /** Once the request it was typed for went through. */
+  function forgetDocument() {
+    setDocument("");
+    setDocumentError(null);
+  }
+
   return {
     offered,
     method,
@@ -172,6 +184,7 @@ export function usePaymentChoice(
     select,
     typeDocument,
     checkDocument,
+    forgetDocument,
     read,
     refused,
   };

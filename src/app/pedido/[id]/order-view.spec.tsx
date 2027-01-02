@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { OrderView } from "./order-view";
 import type { components } from "@/lib/api/schema";
@@ -127,6 +127,125 @@ describe("paying an order again", () => {
 
     expect(screen.getByText(/não conseguimos carregar as formas/i)).toBeInTheDocument();
     expect(pay()).toBeDisabled();
+  });
+});
+
+describe("waiting for a payment", () => {
+  const unpaid: Order = {
+    ...mockPixOrder,
+    paymentMethod: "CREDIT_CARD",
+    pixPayload: null,
+    pixQrCode: null,
+  };
+  const sentToGateway: Order = { ...unpaid, paymentUrl: "https://gateway.test/1" };
+  const pay = () => screen.queryByRole("button", { name: "Pagar pedido" });
+  const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+  /** The order as each read finds it, and the answer to paying it. */
+  const api = { order: unpaid, pay: () => Response.json({}) };
+
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    api.order = unpaid;
+    global.fetch = vi.fn((url: string) =>
+      Promise.resolve(url.endsWith("/pay") ? api.pay() : Response.json(api.order)),
+    ) as unknown as typeof fetch;
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  function open(order: Order) {
+    api.order = order;
+    render(<OrderView initialOrder={order} cancelledAtProvider={false} paymentMethods={methods} />);
+
+    return userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+  }
+
+  it("notices a PIX issued after it had stopped looking", async () => {
+    const user = open(unpaid);
+    await pass(75_000);
+
+    api.pay = () => Response.json({ ...mockPixOrder, payment: { mode: "hosted", url: null } });
+    await user.click(screen.getByRole("button", { name: /pix/i }));
+    await user.type(screen.getByLabelText("CPF ou CNPJ"), "52998224725");
+    await user.click(screen.getByRole("button", { name: "Pagar pedido" }));
+    expect(await screen.findByText("Pagamento via PIX")).toBeInTheDocument();
+
+    api.order = { ...mockPixOrder, status: "PAID", paidAt: new Date().toISOString() };
+    await pass(3_000);
+
+    expect(screen.getByText(/Entrega estimada/)).toBeInTheDocument();
+  });
+
+  it("gives a PIX longer than a minute", async () => {
+    open(mockPixOrder);
+    await pass(4 * 60_000);
+
+    api.order = { ...mockPixOrder, status: "PAID", paidAt: new Date().toISOString() };
+    await pass(10_000);
+
+    expect(screen.queryByText("Pagamento via PIX")).toBeNull();
+  });
+
+  it("offers to pay a card order once the confirmation takes too long", async () => {
+    open(sentToGateway);
+    expect(pay()).toBeNull();
+
+    await pass(75_000);
+
+    expect(pay()).toBeEnabled();
+    expect(screen.getByRole("button", { name: /cartão/i })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByText("Nada foi cobrado ainda.")).toBeNull();
+  });
+
+  it("goes back to waiting when the provider already has the money", async () => {
+    const user = open(sentToGateway);
+    await pass(75_000);
+
+    api.pay = () =>
+      Response.json(
+        { error: "O pagamento já foi feito.", code: "PAYMENT_AWAITING_CONFIRMATION" },
+        { status: 409 },
+      );
+    await user.click(screen.getByRole("button", { name: "Pagar pedido" }));
+
+    const message = await screen.findByText("O pagamento já foi feito.");
+    expect(message).toHaveFocus();
+    expect(pay()).toBeNull();
+
+    api.order = { ...sentToGateway, status: "PAID", paidAt: new Date().toISOString() };
+    await pass(3_000);
+    expect(screen.queryByText("O pagamento já foi feito.")).toBeNull();
+    expect(screen.getByText(/Entrega estimada/)).toBeInTheDocument();
+  });
+
+  it.each([
+    ["2027-01-05T15:30:00.000Z", /5 de janeiro/],
+    [undefined, null],
+  ])("points to the store when no other payment can be opened (%s)", async (retryAfter, date) => {
+    const user = open(unpaid);
+
+    api.pay = () =>
+      Response.json(
+        { error: "Ainda não dá para abrir outro.", code: "PAYMENT_GATEWAY_OFF", retryAfter },
+        { status: 409 },
+      );
+    await user.click(screen.getByRole("button", { name: "Pagar pedido" }));
+
+    expect(await screen.findByText("Ainda não dá para abrir outro.")).toHaveFocus();
+    expect(pay()).toBeNull();
+    expect(screen.getByRole("link", { name: /@/ })).toHaveAttribute(
+      "href",
+      expect.stringMatching(/^mailto:/),
+    );
+
+    if (date) {
+      expect(screen.getByText(date)).toBeInTheDocument();
+    } else {
+      expect(screen.queryByText(/a partir de/)).toBeNull();
+    }
   });
 });
 

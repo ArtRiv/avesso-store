@@ -102,9 +102,19 @@ export function OrderView({
   const [payError, setPayError] = useState<string | null>(null);
   const payment = usePaymentChoice(paymentMethods, initialOrder.paymentMethod);
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const [backFromGateway, setBackFromGateway] = useState(false);
 
-  // The button went off on the way to the payment page.
-  usePageRestored(() => setPaying(false));
+  // The page comes back as it was left, and the order may not be.
+  usePageRestored(() => {
+    // Still on: the page was left for the payment page, or mid-request.
+    if (paying) {
+      setBackFromGateway(true);
+      setPaying(false);
+    }
+
+    setRound((current) => current + 1);
+    void readOrder();
+  });
 
   const holdRef = useRef<HTMLParagraphElement>(null);
 
@@ -196,24 +206,27 @@ export function OrderView({
     (order.paymentUrl === null || cancelledAtProvider || gaveUp);
   const waitingCard =
     order.status === "CREATED" && !needsPayment && !hasPix && !hold;
-  /** Here only because the wait is over, so the money may be on its way. */
-  const maybePaid = order.paymentUrl !== null && !cancelledAtProvider;
+  /** The money may be on its way: nothing says the payment was given up. */
+  const maybePaid =
+    backFromGateway || (order.paymentUrl !== null && !cancelledAtProvider);
   const arrival = estimatedDelivery(order.paidAt, order.shippingEtaDays);
 
-  async function checkStatus() {
-    setChecking(true);
+  async function readOrder() {
     try {
       const response = await apiFetch(`/api/orders/${order.id}`);
       if (response.ok) {
-        const next = (await response.json()) as Order;
-        setOrder(next);
+        setOrder((await response.json()) as Order);
       }
     } catch {
-      // The answer below is the same: no confirmation yet.
-    } finally {
-      setChecking(false);
-      setChecked(true);
+      // The page keeps what it has.
     }
+  }
+
+  async function checkStatus() {
+    setChecking(true);
+    await readOrder();
+    setChecking(false);
+    setChecked(true);
   }
 
   async function pay() {

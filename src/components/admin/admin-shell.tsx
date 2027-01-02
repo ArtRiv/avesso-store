@@ -159,7 +159,21 @@ export function AdminShell({
 
 /** On a phone the rail scrolls sideways, and the open section may be off it. */
 function reveal(link: HTMLAnchorElement | null) {
-  link?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  // Not scrollIntoView, which would move the page up or down as well.
+  const rail = link?.closest("nav");
+
+  if (!link || !rail) {
+    return;
+  }
+
+  const item = link.getBoundingClientRect();
+  const view = rail.getBoundingClientRect();
+
+  if (item.left < view.left) {
+    rail.scrollLeft -= view.left - item.left;
+  } else if (item.right > view.right) {
+    rail.scrollLeft += item.right - view.right;
+  }
 }
 
 function RailLink({

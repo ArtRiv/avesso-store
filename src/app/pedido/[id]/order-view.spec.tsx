@@ -246,6 +246,70 @@ describe("waiting for a payment", () => {
     expect(screen.getByText(/Entrega estimada/)).toBeInTheDocument();
   });
 
+  describe("back from the gateway, with the page as it was left", () => {
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    const restore = () =>
+      act(() => {
+        window.dispatchEvent(
+          Object.assign(new Event("pageshow"), { persisted: true }),
+        );
+      });
+
+    /** Pays, stays away past the polling limit, and comes back. */
+    async function leaveAndReturn(found: Order, cancelled = false) {
+      vi.spyOn(window, "location", "get").mockReturnValue({
+        ...window.location,
+        href: "",
+      });
+      api.pay = () =>
+        Response.json({
+          ...unpaid,
+          payment: { mode: "hosted", url: "https://gateway.test/1" },
+        });
+      api.order = unpaid;
+      render(
+        <OrderView initialOrder={unpaid} cancelledAtProvider={cancelled} paymentMethods={methods} />,
+      );
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      await user.click(screen.getByRole("button", { name: "Pagar pedido" }));
+      await pass(75_000);
+
+      api.order = found;
+      restore();
+      await pass(0);
+    }
+
+    it("shows a payment that arrived meanwhile", async () => {
+      await leaveAndReturn({ ...sentToGateway, status: "PAID", paidAt: new Date().toISOString() });
+
+      expect(screen.getByText(/Entrega estimada/)).toBeInTheDocument();
+      expect(pay()).toBeNull();
+    });
+
+    it.each([
+      ["the order had no payment page", false],
+      ["the address says the payment was given up", true],
+    ])("does not claim nothing was charged when %s", async (_, cancelled) => {
+      await leaveAndReturn(unpaid, cancelled);
+
+      expect(screen.queryByText("Nada foi cobrado ainda.")).toBeNull();
+      expect(screen.getByText(/Se você já pagou/)).toBeInTheDocument();
+    });
+
+    it("keeps looking for the confirmation", async () => {
+      await leaveAndReturn(sentToGateway);
+      expect(screen.getByText(/costuma levar/)).toBeInTheDocument();
+
+      api.order = { ...sentToGateway, status: "PAID", paidAt: new Date().toISOString() };
+      await pass(3_000);
+
+      expect(screen.getByText(/Entrega estimada/)).toBeInTheDocument();
+    });
+  });
+
   it.each([
     ["2027-01-05T15:30:00.000Z", /5 de janeiro/],
     [undefined, null],

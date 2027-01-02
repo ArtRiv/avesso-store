@@ -69,7 +69,11 @@ function GroupLabel({ children }: { children: React.ReactNode }) {
 
 export default function StyleTilePage() {
   return (
-    <main className="mx-auto flex w-full max-w-[1440px] flex-col gap-12 px-24 py-24">
+    <main
+      id="conteudo"
+      tabIndex={-1}
+      className="mx-auto flex w-full max-w-[1440px] flex-col gap-12 px-24 py-24"
+    >
       <header className="flex items-end justify-between border-b border-hairline pb-6">
         <span className="text-[48px] leading-[1.05] font-semibold tracking-[0.18em]">
           AVESSO

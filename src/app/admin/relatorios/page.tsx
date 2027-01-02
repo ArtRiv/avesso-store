@@ -5,7 +5,7 @@ import { PageHeader, ScrollFrame } from "@/components/admin/page-parts";
 import { ChartLegend, RevenueChart } from "@/components/admin/revenue-chart";
 import { StatusChip } from "@/components/admin/status-chip";
 import { FilterLink, FilterResults } from "@/components/filter-navigation";
-import { requireAdminApi } from "@/lib/admin/session";
+import { panelPermissions, requireAdminApi } from "@/lib/admin/session";
 import {
   bucketNoun,
   countInWords,
@@ -96,6 +96,7 @@ export default async function ReportsPage({
     );
   }
 
+  const linked = (await panelPermissions()).includes("products.read");
   const windowRefused = [revenue, sales, unsold].some(
     (r) => !r.ok && r.status === 400,
   );
@@ -144,8 +145,13 @@ export default async function ReportsPage({
             <RevenueCard result={revenue} params={params} period={period} />
 
             <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-2">
-              <SalesCard result={sales} params={params} />
-              <UnsoldCard result={unsold} params={params} timeZone={timeZone} />
+              <SalesCard result={sales} params={params} linked={linked} />
+              <UnsoldCard
+                result={unsold}
+                params={params}
+                timeZone={timeZone}
+                linked={linked}
+              />
             </div>
           </>
         )}
@@ -262,10 +268,8 @@ function NoPermission() {
       <PanelHead title="Sem permissão de relatórios" divided={false} />
       <p className="max-w-[560px] px-7 pb-7 text-small text-muted">
         O painel abriu porque esta conta administra catálogo e pedidos. Os
-        relatórios exigem{" "}
-        <span className="font-mono text-[13px]">reports.read</span>, que é
-        concedida direto no banco — não há tela que a conceda, aqui nem na API.
-        Quem administra a loja precisa promover a conta.
+        relatórios exigem a permissão “Ver relatórios”, que quem administra a
+        loja pode liberar em Acesso, no painel.
       </p>
     </Panel>
   );
@@ -438,6 +442,28 @@ function RevenueCard({
   );
 }
 
+/** A piece by its name, leading to its page when the account opens that one. */
+function Piece({
+  id,
+  name,
+  linked,
+}: {
+  id: string;
+  name: string;
+  linked: boolean;
+}) {
+  return linked ? (
+    <Link
+      href={`/admin/produtos/${id}`}
+      className="inline-flex min-h-6 items-center text-[15px] leading-tight hover:text-rust"
+    >
+      {name}
+    </Link>
+  ) : (
+    <span className="text-[15px] leading-tight">{name}</span>
+  );
+}
+
 /* -------------------------------------------------------------------------
    Mais vendidas
    ---------------------------------------------------------------------- */
@@ -445,9 +471,11 @@ function RevenueCard({
 function SalesCard({
   result,
   params,
+  linked,
 }: {
   result: Result<Sales>;
   params: Query;
+  linked: boolean;
 }) {
   if (!result.ok) {
     return (
@@ -488,12 +516,7 @@ function SalesCard({
               {items.map((row) => (
                 <tr key={row.productId} className="border-b border-admin-hairline">
                   <Cell>
-                    <Link
-                      href={`/admin/produtos/${row.productId}`}
-                      className="inline-flex min-h-6 items-center text-[15px] leading-tight hover:text-rust"
-                    >
-                      {row.name}
-                    </Link>
+                    <Piece id={row.productId} name={row.name} linked={linked} />
                   </Cell>
                   <Cell className="text-right font-mono text-[14px] font-medium tabular-nums">
                     {row.unitsSold}
@@ -531,10 +554,12 @@ function UnsoldCard({
   result,
   params,
   timeZone,
+  linked,
 }: {
   result: Result<Unsold>;
   params: Query;
   timeZone: string;
+  linked: boolean;
 }) {
   if (!result.ok) {
     return (
@@ -576,12 +601,7 @@ function UnsoldCard({
               {items.map((row) => (
                 <tr key={row.productId} className="border-b border-admin-hairline">
                   <Cell>
-                    <Link
-                      href={`/admin/produtos/${row.productId}`}
-                      className="inline-flex min-h-6 items-center text-[15px] leading-tight hover:text-rust"
-                    >
-                      {row.name}
-                    </Link>
+                    <Piece id={row.productId} name={row.name} linked={linked} />
                   </Cell>
                   <Cell className="text-right font-mono text-[14px] font-medium tabular-nums">
                     {row.stockQuantity}

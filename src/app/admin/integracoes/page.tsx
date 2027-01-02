@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import { requireAdminApi } from "@/lib/admin/session";
+import { panelPermissions, requireAdminApi } from "@/lib/admin/session";
 import { unwrap } from "@/lib/api/client";
 
 import type { components } from "@/lib/api/schema";
@@ -31,6 +31,7 @@ export default async function IntegrationsPage({
   return (
     <IntegrationsView
       integrations={integrations}
+      permissions={await panelPermissions()}
       initialConnected={connected ?? false}
       initialError={error ?? null}
     />

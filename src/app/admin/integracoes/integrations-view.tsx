@@ -13,14 +13,18 @@ type IntegrationItem = components["schemas"]["IntegrationItemResponse"];
 
 export function IntegrationsView({
   integrations,
+  permissions,
   initialConnected = false,
   initialError = null,
 }: {
   integrations: IntegrationItem[];
+  /** What this account may do. The API is still the one that decides. */
+  permissions: readonly string[];
   initialConnected?: boolean | string;
   initialError?: string | null;
 }) {
   const router = useRouter();
+  const canManage = permissions.includes("integrations.manage");
   const [busy, setBusy] = useState<string | null>(null);
 
   const isInitialMeli =
@@ -462,48 +466,51 @@ export function IntegrationsView({
               </div>
             ) : (
               <div className="rounded border border-admin-hairline bg-paper/30 p-3.5 text-xs">
-                Clique no botão abaixo para conectar a conta do Mercado Livre em
-                1-clique via OAuth seguro.
+                {canManage
+                  ? "Clique no botão abaixo para conectar a conta do Mercado Livre em 1-clique via OAuth seguro."
+                  : "Este canal não está conectado."}
               </div>
             )}
 
-            <div className="mt-2 flex flex-wrap gap-3">
-              {isMeliConnected ? (
-                <>
+            {canManage ? (
+              <div className="mt-2 flex flex-wrap gap-3">
+                {isMeliConnected ? (
+                  <>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      disabled={busy !== null}
+                      onClick={handleSyncMeliCatalog}
+                    >
+                      {busy === "sync-meli"
+                        ? "Sincronizando..."
+                        : "Sincronizar Catálogo"}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="destructive"
+                      disabled={busy !== null}
+                      onClick={handleDisconnectMeli}
+                    >
+                      {busy === "disconnect-meli"
+                        ? "Desconectando..."
+                        : "Desconectar"}
+                    </Button>
+                  </>
+                ) : (
                   <Button
                     type="button"
-                    variant="secondary"
+                    variant="default"
                     disabled={busy !== null}
-                    onClick={handleSyncMeliCatalog}
+                    onClick={handleConnectMeli}
                   >
-                    {busy === "sync-meli"
-                      ? "Sincronizando..."
-                      : "Sincronizar Catálogo"}
+                    {busy === "connect-meli"
+                      ? "Conectando..."
+                      : "Conectar com Mercado Livre"}
                   </Button>
-                  <Button
-                    type="button"
-                    variant="destructive"
-                    disabled={busy !== null}
-                    onClick={handleDisconnectMeli}
-                  >
-                    {busy === "disconnect-meli"
-                      ? "Desconectando..."
-                      : "Desconectar"}
-                  </Button>
-                </>
-              ) : (
-                <Button
-                  type="button"
-                  variant="default"
-                  disabled={busy !== null}
-                  onClick={handleConnectMeli}
-                >
-                  {busy === "connect-meli"
-                    ? "Conectando..."
-                    : "Conectar com Mercado Livre"}
-                </Button>
-              )}
-            </div>
+                )}
+              </div>
+            ) : null}
           </div>
         </Card>
 
@@ -570,48 +577,51 @@ export function IntegrationsView({
               </div>
             ) : (
               <div className="rounded border border-admin-hairline bg-paper/30 p-3.5 text-xs">
-                Clique no botão abaixo para conectar a conta da Shopee em
-                1-clique via Open Platform.
+                {canManage
+                  ? "Clique no botão abaixo para conectar a conta da Shopee em 1-clique via Open Platform."
+                  : "Este canal não está conectado."}
               </div>
             )}
 
-            <div className="mt-2 flex flex-wrap gap-3">
-              {isShopeeConnected ? (
-                <>
+            {canManage ? (
+              <div className="mt-2 flex flex-wrap gap-3">
+                {isShopeeConnected ? (
+                  <>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      disabled={busy !== null}
+                      onClick={handleSyncShopeeCatalog}
+                    >
+                      {busy === "sync-shopee"
+                        ? "Sincronizando..."
+                        : "Sincronizar Catálogo"}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="destructive"
+                      disabled={busy !== null}
+                      onClick={handleDisconnectShopee}
+                    >
+                      {busy === "disconnect-shopee"
+                        ? "Desconectando..."
+                        : "Desconectar"}
+                    </Button>
+                  </>
+                ) : (
                   <Button
                     type="button"
-                    variant="secondary"
+                    variant="default"
                     disabled={busy !== null}
-                    onClick={handleSyncShopeeCatalog}
+                    onClick={handleConnectShopee}
                   >
-                    {busy === "sync-shopee"
-                      ? "Sincronizando..."
-                      : "Sincronizar Catálogo"}
+                    {busy === "connect-shopee"
+                      ? "Conectando..."
+                      : "Conectar com Shopee"}
                   </Button>
-                  <Button
-                    type="button"
-                    variant="destructive"
-                    disabled={busy !== null}
-                    onClick={handleDisconnectShopee}
-                  >
-                    {busy === "disconnect-shopee"
-                      ? "Desconectando..."
-                      : "Desconectar"}
-                  </Button>
-                </>
-              ) : (
-                <Button
-                  type="button"
-                  variant="default"
-                  disabled={busy !== null}
-                  onClick={handleConnectShopee}
-                >
-                  {busy === "connect-shopee"
-                    ? "Conectando..."
-                    : "Conectar com Shopee"}
-                </Button>
-              )}
-            </div>
+                )}
+              </div>
+            ) : null}
           </div>
         </Card>
 
@@ -676,48 +686,51 @@ export function IntegrationsView({
               </div>
             ) : (
               <div className="rounded border border-admin-hairline bg-paper/30 p-3.5 text-xs">
-                Clique no botão abaixo para conectar a conta da Amazon em 1-clique
-                via Login with Amazon (LWA).
+                {canManage
+                  ? "Clique no botão abaixo para conectar a conta da Amazon em 1-clique via Login with Amazon (LWA)."
+                  : "Este canal não está conectado."}
               </div>
             )}
 
-            <div className="mt-2 flex flex-wrap gap-3">
-              {isAmazonConnected ? (
-                <>
+            {canManage ? (
+              <div className="mt-2 flex flex-wrap gap-3">
+                {isAmazonConnected ? (
+                  <>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      disabled={busy !== null}
+                      onClick={handleSyncAmazonCatalog}
+                    >
+                      {busy === "sync-amazon"
+                        ? "Sincronizando..."
+                        : "Sincronizar Catálogo"}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="destructive"
+                      disabled={busy !== null}
+                      onClick={handleDisconnectAmazon}
+                    >
+                      {busy === "disconnect-amazon"
+                        ? "Desconectando..."
+                        : "Desconectar"}
+                    </Button>
+                  </>
+                ) : (
                   <Button
                     type="button"
-                    variant="secondary"
+                    variant="default"
                     disabled={busy !== null}
-                    onClick={handleSyncAmazonCatalog}
+                    onClick={handleConnectAmazon}
                   >
-                    {busy === "sync-amazon"
-                      ? "Sincronizando..."
-                      : "Sincronizar Catálogo"}
+                    {busy === "connect-amazon"
+                      ? "Conectando..."
+                      : "Conectar com Amazon SP-API"}
                   </Button>
-                  <Button
-                    type="button"
-                    variant="destructive"
-                    disabled={busy !== null}
-                    onClick={handleDisconnectAmazon}
-                  >
-                    {busy === "disconnect-amazon"
-                      ? "Desconectando..."
-                      : "Desconectar"}
-                  </Button>
-                </>
-              ) : (
-                <Button
-                  type="button"
-                  variant="default"
-                  disabled={busy !== null}
-                  onClick={handleConnectAmazon}
-                >
-                  {busy === "connect-amazon"
-                    ? "Conectando..."
-                    : "Conectar com Amazon SP-API"}
-                </Button>
-              )}
-            </div>
+                )}
+              </div>
+            ) : null}
           </div>
         </Card>
       </div>

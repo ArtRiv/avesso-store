@@ -11,9 +11,11 @@ vi.mock("next/navigation", () => ({
   }),
 }));
 
+const MANAGE = ["integrations.read", "integrations.manage"];
+
 describe("IntegrationsView", () => {
   it("renderiza todos os canais de marketplace no hub", () => {
-    render(<IntegrationsView integrations={[]} />);
+    render(<IntegrationsView integrations={[]} permissions={MANAGE} />);
 
     expect(screen.getByText("Integrações & Marketplaces")).toBeInTheDocument();
     expect(screen.getByText("Mercado Livre")).toBeInTheDocument();
@@ -22,7 +24,7 @@ describe("IntegrationsView", () => {
   });
 
   it("exibe estado desconectado e botões de conexão em 1-clique para todos os canais", () => {
-    render(<IntegrationsView integrations={[]} />);
+    render(<IntegrationsView integrations={[]} permissions={MANAGE} />);
 
     expect(screen.getAllByText("Desconectado")).toHaveLength(3);
     expect(
@@ -39,6 +41,7 @@ describe("IntegrationsView", () => {
   it("exibe estado conectado do Mercado Livre com vendedor e botões de ação", () => {
     render(
       <IntegrationsView
+        permissions={MANAGE}
         integrations={[
           {
             provider: "MERCADO_LIVRE",
@@ -64,6 +67,7 @@ describe("IntegrationsView", () => {
   it("exibe estado conectado da Shopee com loja e botões de ação", () => {
     render(
       <IntegrationsView
+        permissions={MANAGE}
         integrations={[
           {
             provider: "SHOPEE",
@@ -90,6 +94,7 @@ describe("IntegrationsView", () => {
   it("exibe estado conectado da Amazon SP-API com Seller ID, marketplace Brasil e botões de ação", () => {
     render(
       <IntegrationsView
+        permissions={MANAGE}
         integrations={[
           {
             provider: "AMAZON",
@@ -120,6 +125,7 @@ describe("IntegrationsView", () => {
   it("renderiza banner de sucesso quando initialConnected é verdadeiro para Mercado Livre", () => {
     render(
       <IntegrationsView
+        permissions={MANAGE}
         integrations={[]}
         initialConnected={true}
       />,
@@ -133,6 +139,7 @@ describe("IntegrationsView", () => {
   it("renderiza banner de sucesso quando initialConnected é 'shopee'", () => {
     render(
       <IntegrationsView
+        permissions={MANAGE}
         integrations={[]}
         initialConnected="shopee"
       />,
@@ -146,6 +153,7 @@ describe("IntegrationsView", () => {
   it("renderiza banner de sucesso quando initialConnected é 'amazon'", () => {
     render(
       <IntegrationsView
+        permissions={MANAGE}
         integrations={[]}
         initialConnected="amazon"
       />,
@@ -154,5 +162,27 @@ describe("IntegrationsView", () => {
     expect(
       screen.getByText(/Amazon SP-API conectada com sucesso!/),
     ).toBeInTheDocument();
+  });
+
+  it("mostra os canais sem oferecer ações a quem só tem integrations.read", () => {
+    render(
+      <IntegrationsView
+        permissions={["integrations.read"]}
+        integrations={[
+          {
+            provider: "MERCADO_LIVRE",
+            connected: true,
+            status: "ACTIVE",
+            expiresAt: "2026-10-06T18:00:00.000Z",
+            metadata: { nickname: "LOJA_OFICIAL_AVESSO" },
+          },
+        ]}
+      />,
+    );
+
+    expect(screen.getByText("LOJA_OFICIAL_AVESSO")).toBeInTheDocument();
+    expect(screen.getAllByText("Desconectado")).toHaveLength(2);
+    expect(screen.queryAllByRole("button")).toEqual([]);
+    expect(screen.queryByText(/botão abaixo/)).not.toBeInTheDocument();
   });
 });

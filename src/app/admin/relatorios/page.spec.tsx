@@ -9,6 +9,7 @@ import ReportsPage from "./page";
 type Revenue = components["schemas"]["RevenueReportResponse"];
 
 const api = vi.hoisted(() => ({ GET: vi.fn() }));
+const permissions = vi.hoisted(() => ({ current: [] as string[] }));
 
 vi.mock("server-only", () => ({}));
 vi.hoisted(() => {
@@ -17,6 +18,7 @@ vi.hoisted(() => {
 
 vi.mock("@/lib/admin/session", () => ({
   requireAdminApi: () => Promise.resolve(api),
+  panelPermissions: () => Promise.resolve(permissions.current),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -32,8 +34,11 @@ const noTotals = {
   orderCount: 0,
 };
 
-/** The screen, with this as the revenue report and the other three empty. */
-async function open(report: Pick<Revenue, "buckets" | "totals">) {
+/** The screen, with this as the revenue report and, unless given, no sales. */
+async function open(
+  report: Pick<Revenue, "buckets" | "totals">,
+  sales: unknown[] = [],
+) {
   api.GET.mockImplementation((path: string) => {
     const data =
       path === "/reports/revenue"
@@ -46,7 +51,12 @@ async function open(report: Pick<Revenue, "buckets" | "totals">) {
           }
         : path === "/reports/carts"
           ? { unitCount: 0, lineCount: 0, cartCount: 0 }
-          : { items: [], total: 0, page: 1, perPage: 6 };
+          : {
+              items: path === "/reports/product-sales" ? sales : [],
+              total: 0,
+              page: 1,
+              perPage: 6,
+            };
 
     return Promise.resolve({ data, response: new Response() });
   });
@@ -95,5 +105,26 @@ describe("the totals of the reports screen", () => {
       "0",
     ]);
     expect(screen.getByText("A janela não cobre nenhum período.")).toBeInTheDocument();
+  });
+});
+
+describe("the pieces named in a report", () => {
+  const sold = {
+    productId: "p1",
+    name: "Camiseta Básica",
+    unitsSold: 2,
+    itemsRevenueCents: 29980,
+    orderCount: 2,
+  };
+
+  it.each([
+    [["reports.read"], 0],
+    [["reports.read", "products.read"], 1],
+  ])("lead to the product page with %j", async (held, links) => {
+    permissions.current = held;
+    await open({ buckets: [], totals: noTotals }, [sold]);
+
+    expect(screen.getByText("Camiseta Básica")).toBeInTheDocument();
+    expect(screen.queryAllByRole("link", { name: "Camiseta Básica" })).toHaveLength(links);
   });
 });

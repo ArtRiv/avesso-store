@@ -114,7 +114,7 @@ export default async function OrdersPage({
       </div>
 
       <FilterResults className="flex flex-col gap-7">
-        <TableFrame>
+        <TableFrame label="Pedidos" className="min-w-[860px]">
           <thead>
             <Tr>
               <Th className="w-[140px]">Pedido</Th>
@@ -140,7 +140,7 @@ export default async function OrdersPage({
                   <Td>
                     <Link
                       href={`/admin/pedidos/${order.id}`}
-                      className="font-mono text-[14px] tabular-nums hover:text-rust"
+                      className="inline-flex min-h-6 items-center font-mono text-[14px] tabular-nums hover:text-rust"
                     >
                       #{formatOrderRef(order.id)}
                     </Link>
@@ -180,7 +180,7 @@ export default async function OrdersPage({
         </TableFrame>
 
         {data.total > 0 ? (
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-4">
             <span className="type-meta text-muted">
               Página {data.page} de {lastPage} · {data.total} no total
             </span>

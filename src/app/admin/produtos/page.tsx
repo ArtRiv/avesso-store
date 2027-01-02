@@ -126,7 +126,7 @@ export default async function ProductsPage({
       />
 
       <FilterResults className="flex flex-col gap-7">
-        <TableFrame>
+        <TableFrame label="Produtos" className="min-w-[860px]">
           <thead>
             <Tr>
               <Th>Produto</Th>
@@ -186,9 +186,7 @@ export default async function ProductsPage({
                       </Badge>
                     </Td>
                     <Td>
-                      <div
-                        className={`flex flex-wrap items-center gap-1.5 ${archived ? "opacity-50" : ""}`}
-                      >
+                      <div className="flex flex-wrap items-center gap-1.5">
                         {unsized ? (
                           <>
                             <VariantChip label="Único" unsized />
@@ -260,7 +258,7 @@ function Pagination({
   }
 
   return (
-    <div className="flex items-center justify-between">
+    <div className="flex flex-wrap items-center justify-between gap-4">
       <span className="type-meta text-muted">
         Página {page} de {lastPage} · {total} no total
       </span>

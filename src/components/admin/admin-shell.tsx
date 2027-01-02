@@ -95,7 +95,10 @@ export function AdminShell({
           <BackOfficeIcon className="text-ink" />
           <span className="type-meta tracking-[0.22em]">Back office</span>
           <span className="hidden h-5 w-px bg-admin-hairline md:block" />
-          <Link href="/" className="type-meta text-muted hover:text-rust">
+          <Link
+            href="/"
+            className="type-meta flex min-h-9 items-center text-muted hover:text-rust"
+          >
             AVESSO
           </Link>
         </div>
@@ -154,6 +157,11 @@ export function AdminShell({
   );
 }
 
+/** On a phone the rail scrolls sideways, and the open section may be off it. */
+function reveal(link: HTMLAnchorElement | null) {
+  link?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+}
+
 function RailLink({
   href,
   label,
@@ -170,6 +178,7 @@ function RailLink({
 
   return (
     <Link
+      ref={active ? reveal : undefined}
       href={href}
       aria-current={active ? "page" : undefined}
       className={cn(

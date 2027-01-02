@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { PageHeader } from "@/components/admin/page-parts";
+import { PageHeader, ScrollFrame } from "@/components/admin/page-parts";
 import { ChartLegend, RevenueChart } from "@/components/admin/revenue-chart";
 import { StatusChip } from "@/components/admin/status-chip";
 import { FilterLink, FilterResults } from "@/components/filter-navigation";
@@ -106,7 +106,7 @@ export default async function ReportsPage({
 
   return (
     <>
-      <div className="flex items-start justify-between gap-6">
+      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
         <div className="flex flex-col gap-2">
           <h1 className="font-heading text-h2">Relatórios</h1>
           <span role="status" className="type-meta text-muted">
@@ -116,7 +116,7 @@ export default async function ReportsPage({
           </span>
         </div>
 
-        <div className="flex flex-col items-end gap-2">
+        <div className="flex flex-col gap-2 lg:items-end">
           <Segments>
             {PERIOD_KEYS.map((key) => (
               <StatusChip
@@ -143,7 +143,7 @@ export default async function ReportsPage({
           <>
             <RevenueCard result={revenue} params={params} period={period} />
 
-            <div className="grid grid-cols-2 items-start gap-6">
+            <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-2">
               <SalesCard result={sales} params={params} />
               <UnsoldCard result={unsold} params={params} timeZone={timeZone} />
             </div>
@@ -191,7 +191,9 @@ function Unreadable() {
 
 /** A joined run of chips: one hairline between neighbours, not two. */
 function Segments({ children }: { children: React.ReactNode }) {
-  return <div className="flex [&>*+*]:-ml-px">{children}</div>;
+  return (
+    <div className="flex flex-wrap gap-y-2 pl-px [&>*]:-ml-px">{children}</div>
+  );
 }
 
 /** Painel em formato de card: borda fina, cantos retos, fundo papel. */
@@ -204,7 +206,7 @@ function Panel({
 }) {
   return (
     <section
-      className={`flex flex-col border border-admin-hairline bg-paper ${className ?? ""}`}
+      className={`flex min-w-0 flex-col border border-admin-hairline bg-paper ${className ?? ""}`}
     >
       {children}
     </section>
@@ -225,12 +227,12 @@ function PanelHead({
 }) {
   return (
     <div
-      className={`flex items-start justify-between gap-6 px-7 py-6 ${
+      className={`flex flex-wrap items-start justify-between gap-x-6 gap-y-4 px-5 py-5 md:px-7 md:py-6 ${
         divided ? "border-b border-admin-hairline" : ""
       }`}
     >
       <div className="flex flex-col gap-1.5">
-        <span className="type-meta">{title}</span>
+        <h2 className="type-meta">{title}</h2>
         {note ? <span className="text-[13px] text-muted">{note}</span> : null}
       </div>
       {aside}
@@ -298,13 +300,13 @@ function CartsBand({ result }: { result: Result<Carts> }) {
   const { unitCount, lineCount, cartCount } = result.data;
 
   return (
-    <Panel className="flex-row items-center justify-between px-7 py-6">
-      <div className="flex gap-16">
+    <Panel className="justify-between gap-6 px-5 py-5 md:px-7 md:py-6 xl:flex-row xl:items-center">
+      <div className="flex flex-wrap gap-x-10 gap-y-5 md:gap-x-16">
         <Figure label="Unidades" value={unitCount} />
         <Figure label="Linhas" value={lineCount} />
         <Figure label="Sacolas" value={cartCount} />
       </div>
-      <div className="flex max-w-[360px] flex-col items-end gap-1.5 text-right">
+      <div className="flex max-w-[360px] flex-col gap-1.5 xl:items-end xl:text-right">
         <span className="type-meta text-muted">Sacolas abertas agora</span>
         <span className="text-[12px] text-admin-dim">
           Uma sacola só tem presente. Esta faixa não muda com o período.
@@ -321,7 +323,7 @@ function Figure({ label, value }: { label: string; value: number | string }) {
   return (
     <div className="flex flex-col gap-2">
       <span className="type-meta text-admin-dim">{label}</span>
-      <span className="font-mono text-[28px] leading-[1.1] font-medium tracking-[-0.02em] tabular-nums">
+      <span className="font-mono text-[18px] leading-[1.1] font-medium tracking-[-0.02em] tabular-nums lg:text-[22px] 2xl:text-[28px]">
         {value}
       </span>
     </div>
@@ -380,7 +382,7 @@ function RevenueCard({
       />
 
       {totals ? (
-        <div className="grid grid-cols-2 gap-8 border-y border-admin-hairline px-7 py-6 sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-x-6 gap-y-6 border-y border-admin-hairline px-5 py-5 md:px-7 md:py-6 lg:grid-cols-4">
           <Figure
             label="Receita do período"
             value={formatBRL(totals.revenueCents)}
@@ -400,7 +402,7 @@ function RevenueCard({
         </div>
       ) : null}
 
-      <div className="flex flex-col gap-6 px-7 py-6">
+      <div className="flex flex-col gap-6 px-5 py-5 md:px-7 md:py-6">
         {buckets.length === 0 ? (
           <p className="text-small text-muted">
             A janela não cobre nenhum período inteiro.
@@ -467,39 +469,41 @@ function SalesCard({
           ordenada por unidades.
         </Blank>
       ) : (
-        <table className="w-full border-collapse">
-          <thead>
-            <tr className="border-b border-admin-hairline">
-              <Head>Peça</Head>
-              <Head className="w-[90px] text-right">Un</Head>
-              <Head className="w-[140px] text-right">Receita</Head>
-              <Head className="w-[100px] text-right">Pedidos</Head>
-            </tr>
-          </thead>
-          <tbody>
-            {items.map((row) => (
-              <tr key={row.productId} className="border-b border-admin-hairline">
-                <Cell>
-                  <Link
-                    href={`/admin/produtos/${row.productId}`}
-                    className="text-[15px] leading-tight hover:text-rust"
-                  >
-                    {row.name}
-                  </Link>
-                </Cell>
-                <Cell className="text-right font-mono text-[14px] font-medium tabular-nums">
-                  {row.unitsSold}
-                </Cell>
-                <Cell className="text-right font-mono text-[14px] font-medium tabular-nums text-moss">
-                  {formatBRL(row.itemsRevenueCents)}
-                </Cell>
-                <Cell className="text-right font-mono text-[14px] font-medium tabular-nums text-muted">
-                  {row.orderCount}
-                </Cell>
+        <ScrollFrame label="Mais vendidas">
+          <table className="w-full min-w-[440px] border-collapse">
+            <thead>
+              <tr className="border-b border-admin-hairline">
+                <Head>Peça</Head>
+                <Head className="w-[90px] text-right">Un</Head>
+                <Head className="w-[140px] text-right">Receita</Head>
+                <Head className="w-[100px] text-right">Pedidos</Head>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {items.map((row) => (
+                <tr key={row.productId} className="border-b border-admin-hairline">
+                  <Cell>
+                    <Link
+                      href={`/admin/produtos/${row.productId}`}
+                      className="inline-flex min-h-6 items-center text-[15px] leading-tight hover:text-rust"
+                    >
+                      {row.name}
+                    </Link>
+                  </Cell>
+                  <Cell className="text-right font-mono text-[14px] font-medium tabular-nums">
+                    {row.unitsSold}
+                  </Cell>
+                  <Cell className="text-right font-mono text-[14px] font-medium tabular-nums text-moss">
+                    {formatBRL(row.itemsRevenueCents)}
+                  </Cell>
+                  <Cell className="text-right font-mono text-[14px] font-medium tabular-nums text-muted">
+                    {row.orderCount}
+                  </Cell>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </ScrollFrame>
       )}
 
       <Pages
@@ -554,47 +558,49 @@ function UnsoldCard({
           parada.
         </Blank>
       ) : (
-        <table className="w-full border-collapse">
-          <thead>
-            <tr className="border-b border-admin-hairline">
-              <Head>Peça</Head>
-              <Head className="w-[110px] text-right">Parado</Head>
-              <Head className="w-[170px] text-right">Última venda</Head>
-            </tr>
-          </thead>
-          <tbody>
-            {items.map((row) => (
-              <tr key={row.productId} className="border-b border-admin-hairline">
-                <Cell>
-                  <Link
-                    href={`/admin/produtos/${row.productId}`}
-                    className="text-[15px] leading-tight hover:text-rust"
-                  >
-                    {row.name}
-                  </Link>
-                </Cell>
-                <Cell className="text-right font-mono text-[14px] font-medium tabular-nums">
-                  {row.stockQuantity}
-                </Cell>
-                {/*
-                  `lastSoldAt` reaches outside the window on purpose — the
-                  window holds no sale of this piece by definition. Never sold
-                  is a different problem from stopped selling, and the column
-                  says which one it is rather than printing a dash for both.
-                */}
-                <Cell className="text-right font-mono text-[14px] font-medium tabular-nums">
-                  {row.lastSoldAt ? (
-                    <span className="text-muted">
-                      {formatDay(row.lastSoldAt)}
-                    </span>
-                  ) : (
-                    <span className="text-admin-dim">Nunca vendeu</span>
-                  )}
-                </Cell>
+        <ScrollFrame label="Peças paradas">
+          <table className="w-full min-w-[440px] border-collapse">
+            <thead>
+              <tr className="border-b border-admin-hairline">
+                <Head>Peça</Head>
+                <Head className="w-[110px] text-right">Parado</Head>
+                <Head className="w-[170px] text-right">Última venda</Head>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {items.map((row) => (
+                <tr key={row.productId} className="border-b border-admin-hairline">
+                  <Cell>
+                    <Link
+                      href={`/admin/produtos/${row.productId}`}
+                      className="inline-flex min-h-6 items-center text-[15px] leading-tight hover:text-rust"
+                    >
+                      {row.name}
+                    </Link>
+                  </Cell>
+                  <Cell className="text-right font-mono text-[14px] font-medium tabular-nums">
+                    {row.stockQuantity}
+                  </Cell>
+                  {/*
+                    `lastSoldAt` reaches outside the window on purpose — the
+                    window holds no sale of this piece by definition. Never sold
+                    is a different problem from stopped selling, and the column
+                    says which one it is rather than printing a dash for both.
+                  */}
+                  <Cell className="text-right font-mono text-[14px] font-medium tabular-nums">
+                    {row.lastSoldAt ? (
+                      <span className="text-muted">
+                        {formatDay(row.lastSoldAt)}
+                      </span>
+                    ) : (
+                      <span className="text-admin-dim">Nunca vendeu</span>
+                    )}
+                  </Cell>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </ScrollFrame>
       )}
 
       <Pages
@@ -682,7 +688,7 @@ function Pages({
   const lastPage = Math.max(1, Math.ceil(total / perPage));
 
   return (
-    <div className="flex items-center justify-between border-t border-admin-hairline px-5 py-4">
+    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-admin-hairline px-5 py-4">
       <span
         className={`type-meta ${total === 0 ? "text-admin-dim" : "text-muted"}`}
       >

@@ -95,6 +95,47 @@ describe("SignInForm", () => {
     expect(errorAlert).toHaveTextContent("E-mail ou senha incorretos.");
   });
 
+  it("offers a new link when the address was never confirmed", async () => {
+    const user = userEvent.setup();
+
+    global.fetch = vi
+      .fn()
+      .mockResolvedValueOnce(
+        Response.json(
+          { error: "O e-mail ainda não foi confirmado.", code: "EMAIL_NOT_VERIFIED" },
+          { status: 403 },
+        ),
+      )
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+
+    render(
+      <SignInForm
+        onDone={vi.fn()}
+        onForgotPassword={vi.fn()}
+        onCreateAccount={vi.fn()}
+      />,
+    );
+
+    await user.type(screen.getByLabelText(/e-mail/i), "ana@exemplo.com.br");
+    await user.type(screen.getByLabelText(/senha/i), "senha123");
+    await user.click(screen.getByRole("button", { name: "Entrar" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "O e-mail ainda não foi confirmado.",
+    );
+    await user.click(screen.getByRole("button", { name: "Reenviar link" }));
+
+    expect(global.fetch).toHaveBeenLastCalledWith(
+      "/api/auth/resend-verification",
+      expect.objectContaining({
+        body: JSON.stringify({ email: "ana@exemplo.com.br" }),
+      }),
+    );
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "o novo link de confirmação chega em instantes",
+    );
+  });
+
   it("triggers callback when secondary actions are clicked", async () => {
     const user = userEvent.setup();
     const handleCreateAccount = vi.fn();

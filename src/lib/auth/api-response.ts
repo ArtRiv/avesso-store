@@ -42,6 +42,8 @@ const BY_CODE: Readonly<Record<NonNullable<ErrorBody["code"]>, string>> = {
     "O pagamento já foi feito e a confirmação está a caminho. Não pague de novo: enviamos um e-mail quando ela chegar.",
   PAYMENT_GATEWAY_OFF:
     "Este pedido tem uma tentativa de pagamento em um processador que a loja não usa mais. Ela ainda pode ser paga, e por isso não dá para abrir outra agora.",
+  EMAIL_NOT_VERIFIED:
+    "O e-mail ainda não foi confirmado. Abra o link que enviamos ou peça um novo.",
 };
 
 export function errorResponse(error: unknown, copy: StatusCopy): NextResponse {

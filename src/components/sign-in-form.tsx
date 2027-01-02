@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { problemMessage } from "@/lib/api/browser";
+import { problemDetails, problemMessage } from "@/lib/api/browser";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -28,6 +28,8 @@ export function SignInForm({
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** The address the API says was never confirmed. */
+  const [unverified, setUnverified] = useState<string | null>(null);
 
   return (
     <form
@@ -36,6 +38,7 @@ export function SignInForm({
         event.preventDefault();
         setSubmitting(true);
         setError(null);
+        setUnverified(null);
 
         void (async () => {
           try {
@@ -49,6 +52,12 @@ export function SignInForm({
               onDone();
 
               return;
+            }
+
+            const { code } = await problemDetails(response);
+
+            if (code === "EMAIL_NOT_VERIFIED") {
+              setUnverified(email);
             }
 
             setError(await problemMessage(response));
@@ -100,6 +109,10 @@ export function SignInForm({
             {error}
           </p>
         ) : null}
+
+        {unverified ? (
+          <ResendVerification key={unverified} email={unverified} />
+        ) : null}
       </div>
 
       <div className="flex flex-col gap-3">
@@ -115,5 +128,62 @@ export function SignInForm({
         Esqueci minha senha
       </TextButton>
     </form>
+  );
+}
+
+function ResendVerification({ email }: { email: string }) {
+  const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
+  const [error, setError] = useState<string | null>(null);
+
+  async function resend() {
+    setState("sending");
+    setError(null);
+
+    try {
+      const response = await fetch("/api/auth/resend-verification", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ email }),
+      });
+
+      if (response.ok) {
+        setState("sent");
+
+        return;
+      }
+
+      setError(await problemMessage(response));
+    } catch {
+      setError(
+        "Não conseguimos falar com o servidor. Verifique sua conexão e tente de novo.",
+      );
+    }
+
+    setState("idle");
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      <p role="status" className="text-small text-muted">
+        {state === "sent"
+          ? "Se houver uma conta com esse e-mail, o novo link de confirmação chega em instantes. Ele vale por 24 horas."
+          : ""}
+      </p>
+      {state === "sent" ? null : (
+        <Button
+          type="button"
+          variant="secondary"
+          disabled={state === "sending"}
+          onClick={() => void resend()}
+        >
+          {state === "sending" ? "Enviando" : "Reenviar link"}
+        </Button>
+      )}
+      {error ? (
+        <p role="alert" className="text-small text-clay">
+          {error}
+        </p>
+      ) : null}
+    </div>
   );
 }

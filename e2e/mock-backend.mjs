@@ -454,12 +454,20 @@ const server = http.createServer(async (req, res) => {
   // Autenticação (Login)
   if (path === '/auth/login' && method === 'POST') {
     const body = await parseBody(req);
+    if (body.email === 'novo@avesso.test') {
+      return sendJson(res, 403, { statusCode: 403, error: 'Forbidden', code: 'EMAIL_NOT_VERIFIED', message: 'E-mail not verified' });
+    }
     const who = [...staff, OPERATOR].find((a) => a.email === body.email) ?? CUSTOMER;
 
     return sendJson(res, 200, {
       accessToken: `mock-token-${who.id}`,
       refreshToken: `mock-refresh-${who.id}`,
     });
+  }
+
+  if (path === '/auth/resend-verification' && method === 'POST') {
+    res.writeHead(204);
+    return res.end();
   }
 
   // Perfil do usuário atual

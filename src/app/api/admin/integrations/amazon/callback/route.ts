@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 
-import { readJson, withAdminApi } from "@/lib/admin/route";
+import { readJson, refusalText, withAdminApi } from "@/lib/admin/route";
 import { unwrap } from "@/lib/api/client";
 import { customerApi } from "@/lib/auth/session";
 
@@ -53,7 +53,7 @@ export async function GET(request: NextRequest) {
       new URL("/admin/integracoes?connected=amazon", baseUrl),
     );
   } catch (err) {
-    const msg = err instanceof Error ? err.message : "amazon_callback_failed";
+    const msg = await refusalText(err, COPY);
     return NextResponse.redirect(
       new URL(`/admin/integracoes?error=${encodeURIComponent(msg)}`, baseUrl),
     );

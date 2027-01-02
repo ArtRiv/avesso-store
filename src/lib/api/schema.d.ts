@@ -13,9 +13,29 @@ export interface paths {
         };
         /**
          * Liveness probe
-         * @description Answers as long as the process is up and serving. It touches no database and no external provider on purpose: a liveness probe that fails when a dependency blinks gets the container restarted for no reason, turning one outage into two. Readiness — the check that does ask whether dependencies are reachable — is a separate route and does not exist yet.
+         * @description Answers as long as the process is up and serving. It touches no database and no external provider on purpose: a liveness probe that fails when a dependency blinks gets the container restarted for no reason, turning one outage into two. Whether the database is reachable is GET /health/ready.
          */
         get: operations["AppController_getHealth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/health/ready": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Readiness probe
+         * @description Answers 200 when the database replies within two seconds, and 503 otherwise. For monitoring, not for the platform health check that restarts the container: restarting this API does not bring a database back.
+         */
+        get: operations["AppController_getReadiness"];
         put?: never;
         post?: never;
         delete?: never;
@@ -779,7 +799,7 @@ export interface paths {
          * (Re)issue a payment session
          * @description The recovery path: a checkout the provider could not complete, a tab the buyer closed, an expired session. Callable by the order's owner, or by anyone holding `orders.update_status`.
          *
-         *     It **returns the existing open session** rather than creating a second one — two live ways to pay the same order is how a buyer gets charged twice. If the provider says the session is already completed, the answer is 409: the money is in flight and only the confirmation is late.
+         *     It **returns the existing open session** rather than creating a second one — two live ways to pay the same order is how a buyer gets charged twice. Asking for another `paymentMethod` or `paymentMode` replaces it: the old session is closed first, so the two are never payable together. If the provider says the session is already completed, the answer is 409: the money is in flight and only the confirmation is late.
          */
         post: operations["OrdersController_pay"];
         delete?: never;
@@ -952,6 +972,28 @@ export interface paths {
          * @description Purchases a carrier shipping label via Melhor Envio, automatically stamps the tracking code and label download URL, and transitions the order to SHIPPED.
          */
         post: operations["OrdersController_purchaseLabel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/payments/methods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the payment methods this store can take
+         * @description The `paymentMethod` values that POST /orders and POST /orders/{id}/pay accept here, which depend on the gateways this deployment has configured. Offer only these: any other answers 503 with `code: PAYMENT_METHOD_UNAVAILABLE`.
+         *
+         *     It reports configuration, not health: a listed gateway may still be down at the moment of paying.
+         */
+        get: operations["PaymentMethodsController_list"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1197,7 +1239,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/integrations/mercadolivre/webhook": {
+    "/integrations/mercadolivre/webhook/{secret}": {
         parameters: {
             query?: never;
             header?: never;
@@ -1206,7 +1248,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Receptor público de webhooks do Mercado Livre para tópicos orders e items. */
+        /**
+         * Receptor público de webhooks do Mercado Livre para tópicos orders e items.
+         * @description O Mercado Livre não assina notificações: o segredo na URL cadastrada no app as autentica.
+         */
         post: operations["IntegrationsController_meliWebhook"];
         delete?: never;
         options?: never;
@@ -1291,7 +1336,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Receptor público de push mechanism/webhooks da Shopee para criação/atualização de pedidos. */
+        /**
+         * Receptor público de push mechanism/webhooks da Shopee para criação/atualização de pedidos.
+         * @description Autenticado pelo HMAC-SHA256 no cabeçalho `Authorization`. A Shopee só conta como entregue um 2xx de corpo vazio.
+         */
         post: operations["IntegrationsController_shopeeWebhook"];
         delete?: never;
         options?: never;
@@ -1376,7 +1424,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Receptor público de notificações assíncronas de pedidos da Amazon (EventBridge / SQS / Notifications API). */
+        /**
+         * Receptor público de notificações assíncronas de pedidos da Amazon via Amazon EventBridge.
+         * @description A SP-API não entrega direto em HTTP: configure um API destination do EventBridge com conexão do tipo API Key no cabeçalho `x-api-key`.
+         */
         post: operations["IntegrationsController_amazonNotifications"];
         delete?: never;
         options?: never;
@@ -1519,6 +1570,44 @@ export interface components {
              */
             uptimeSeconds: number;
         };
+        ReadinessResponse: {
+            /**
+             * @example ok
+             * @enum {string}
+             */
+            status: "ok";
+        };
+        ErrorResponse: {
+            /**
+             * @description Mirrors the HTTP status code.
+             * @example 409
+             */
+            statusCode: number;
+            /**
+             * @description A human-readable reason, or one entry per failed validation rule.
+             * @example Order is PAID; only a CREATED order can be paid
+             * @example [
+             *       "priceCents must be an integer number",
+             *       "name should not be empty"
+             *     ]
+             */
+            message: string | string[];
+            /**
+             * @description The status code's canonical name.
+             * @example Conflict
+             */
+            error: string;
+            /**
+             * @description Present only where the status alone is ambiguous. `PAYMENT_METHOD_UNAVAILABLE`: this store has no gateway for the payment method, so the buyer has to pick another one; retrying never helps. `BUYER_DOCUMENT_REQUIRED`: the payment method needs the CPF or CNPJ of the buyer; ask for it and send it as `buyerDocument`. `PAYMENT_AWAITING_CONFIRMATION`: the order was already paid at the provider and only the confirmation is late, so show it as being confirmed and never ask for another payment. `PAYMENT_GATEWAY_OFF`: the order has a payment that may still be made at a gateway this store no longer uses, so no other can be issued yet, by any method; see `retryAfter`.
+             * @enum {string}
+             */
+            code?: "PAYMENT_METHOD_UNAVAILABLE" | "BUYER_DOCUMENT_REQUIRED" | "PAYMENT_AWAITING_CONFIRMATION" | "PAYMENT_GATEWAY_OFF";
+            /**
+             * Format: date-time
+             * @description Only with `PAYMENT_GATEWAY_OFF`, and only when it is known: from this moment on, another payment can be issued.
+             */
+            retryAfter?: string;
+        };
         RegisterDto: {
             /**
              * Format: email
@@ -1544,27 +1633,6 @@ export interface components {
              * @example ada@example.com
              */
             email: string;
-        };
-        ErrorResponse: {
-            /**
-             * @description Mirrors the HTTP status code.
-             * @example 409
-             */
-            statusCode: number;
-            /**
-             * @description A human-readable reason, or one entry per failed validation rule.
-             * @example Order is PAID; only a CREATED order can be paid
-             * @example [
-             *       "priceCents must be an integer number",
-             *       "name should not be empty"
-             *     ]
-             */
-            message: string | string[];
-            /**
-             * @description The status code's canonical name.
-             * @example Conflict
-             */
-            error: string;
         };
         VerifyEmailDto: {
             /** @description From the verification e-mail. Single-use, expires after 24 hours. */
@@ -2069,6 +2137,7 @@ export interface components {
             variant: components["schemas"]["CartVariantResponse"];
         };
         CartResponse: {
+            /** @description In the order they were added. */
             items: components["schemas"]["CartItemResponse"][];
             /**
              * @description Sum of `product.priceCents × quantity` over the lines, in cents, computed server-side against LIVE catalogue prices. Reprice a product and this follows on the next read — the cart freezes nothing; checkout does. An empty cart is `0`, never null and never absent.
@@ -2088,7 +2157,7 @@ export interface components {
              */
             variantId: string;
             /**
-             * @description How many to ADD. The same variant already in the cart has its quantity increased rather than duplicated; a DIFFERENT size of the same product is a separate line. The 999 bound applies per request, not to the resulting line.
+             * @description How many to ADD. The same variant already in the cart has its quantity increased rather than duplicated; a DIFFERENT size of the same product is a separate line. The resulting line cannot pass 999 either: an add that would is a 409 and changes nothing.
              * @example 2
              */
             quantity: number;
@@ -2140,6 +2209,11 @@ export interface components {
              * @enum {string}
              */
             paymentMethod?: "PIX" | "CREDIT_CARD" | "STRIPE";
+            /**
+             * @description The buyer's CPF or CNPJ (numeric or alphanumeric), bare or formatted. Required by the methods that GET /payments/methods lists in `requiresBuyerDocument`; without it they answer 400 with `code: BUYER_DOCUMENT_REQUIRED`. Passed on to the payment gateway and not stored here, so it has to be sent each time.
+             * @example 529.982.247-25
+             */
+            buyerDocument?: string;
             /**
              * @description The `code` of an option returned by POST /shipping/quote.
              * @example padrao-sudeste
@@ -2314,25 +2388,10 @@ export interface components {
              * @description When the shipping label was purchased from the carrier.
              */
             labelPurchasedAt?: string | null;
-            /**
-             * @description INTERNAL — the payment provider's checkout session id. No client should depend on it; see docs/known-issues.md.
-             * @example cs_test_…
-             */
-            paymentRef: string | null;
             /** @description Hosted checkout URL of the last session issued. Prefer the `payment` object. */
             paymentUrl: string | null;
             /** Format: date-time */
             paymentExpiresAt: string | null;
-            /**
-             * @description INTERNAL — the provider's payment intent id. See docs/known-issues.md.
-             * @example pi_test_…
-             */
-            paymentIntentRef: string | null;
-            /**
-             * @description INTERNAL — the provider's refund id. See docs/known-issues.md.
-             * @example re_test_…
-             */
-            refundRef: string | null;
             /** Format: date-time */
             refundedAt: string | null;
             /**
@@ -2370,11 +2429,16 @@ export interface components {
              */
             paymentMode?: "hosted" | "embedded";
             /**
-             * @description Override the payment method for the new session. Omit to reuse the method chosen at checkout.
+             * @description The method the buyer wants. Naming one other than that of the open session closes it and issues a new one; omit to keep the current method.
              * @example PIX
              * @enum {string}
              */
             paymentMethod?: "PIX" | "CREDIT_CARD" | "STRIPE";
+            /**
+             * @description The buyer's CPF or CNPJ (numeric or alphanumeric), bare or formatted. Required by the methods that GET /payments/methods lists in `requiresBuyerDocument`; without it they answer 400 with `code: BUYER_DOCUMENT_REQUIRED`. Passed on to the payment gateway and not stored here, so it has to be sent each time.
+             * @example 529.982.247-25
+             */
+            buyerDocument?: string;
         };
         OrderResponse: {
             /** Format: uuid */
@@ -2464,25 +2528,10 @@ export interface components {
              * @description When the shipping label was purchased from the carrier.
              */
             labelPurchasedAt?: string | null;
-            /**
-             * @description INTERNAL — the payment provider's checkout session id. No client should depend on it; see docs/known-issues.md.
-             * @example cs_test_…
-             */
-            paymentRef: string | null;
             /** @description Hosted checkout URL of the last session issued. Prefer the `payment` object. */
             paymentUrl: string | null;
             /** Format: date-time */
             paymentExpiresAt: string | null;
-            /**
-             * @description INTERNAL — the provider's payment intent id. See docs/known-issues.md.
-             * @example pi_test_…
-             */
-            paymentIntentRef: string | null;
-            /**
-             * @description INTERNAL — the provider's refund id. See docs/known-issues.md.
-             * @example re_test_…
-             */
-            refundRef: string | null;
             /** Format: date-time */
             refundedAt: string | null;
             /**
@@ -2583,6 +2632,23 @@ export interface components {
              */
             serviceCode: string;
         };
+        PaymentMethodsResponse: {
+            /**
+             * @description Always in the same order.
+             * @example [
+             *       "PIX",
+             *       "CREDIT_CARD"
+             *     ]
+             */
+            methods: ("PIX" | "CREDIT_CARD" | "STRIPE")[];
+            /**
+             * @description Those of `methods` that need the buyer's CPF or CNPJ, sent as `buyerDocument`.
+             * @example [
+             *       "PIX"
+             *     ]
+             */
+            requiresBuyerDocument: ("PIX" | "CREDIT_CARD" | "STRIPE")[];
+        };
         WebhookAckResponse: {
             /** @example true */
             received: boolean;
@@ -2667,33 +2733,6 @@ export interface components {
             /** @example 12 */
             totalVariants: number;
         };
-        MercadoLivreWebhookDto: {
-            /**
-             * @description Tópico de notificação disparado pelo Mercado Livre (ex: orders_v2, orders, items).
-             * @example orders_v2
-             */
-            topic: string;
-            /**
-             * @description Recurso modificado no Mercado Livre (ex: /orders/2000001234567890).
-             * @example /orders/2000001234567890
-             */
-            resource: string;
-            /**
-             * @description Identificador numérico do vendedor (usuário) no Mercado Livre.
-             * @example 123456789
-             */
-            user_id: number;
-            /**
-             * @description Identificador do aplicativo no Mercado Livre.
-             * @example 987654321
-             */
-            application_id?: number;
-            /**
-             * @description Identificador único do evento no Mercado Livre.
-             * @example evt_1234567890
-             */
-            _id?: string;
-        };
         ShopeeCallbackDto: {
             /**
              * @description Código de autorização temporário emitido pela Shopee Open Platform após consentimento.
@@ -2710,32 +2749,6 @@ export interface components {
              * @example eyJ0ZW5hbnRJZCI6ImRlZmF1bHQiLCJub25jZSI6ImFiY2RlZiIsInRpbWVzdGFtcCI6MTY5NjYwMDAwMDAwMCwic2lnIjoiMTIzNDU2In0
              */
             state?: string;
-        };
-        ShopeeWebhookDto: {
-            /**
-             * @description Identificador numérico da loja (shop_id) na Shopee.
-             * @example 654321
-             */
-            shop_id: number;
-            /**
-             * @description Código numérico do evento disparado pela Shopee (3 = Order Update, 2 = Item Update, 4 = Tracking Update).
-             * @example 3
-             */
-            code: number;
-            /**
-             * @description Timestamp Unix (em segundos) do envio da notificação push.
-             * @example 1696600000
-             */
-            timestamp: number;
-            /**
-             * @description Carga útil específica do evento (ex: ordersn, status, etc.).
-             * @example {
-             *       "ordersn": "230928ABCDEF1234",
-             *       "status": "READY_TO_SHIP",
-             *       "update_time": 1696600000
-             *     }
-             */
-            data: Record<string, never>;
         };
         AmazonCallbackDto: {
             /**
@@ -2758,34 +2771,6 @@ export interface components {
              * @example eyJ0ZW5hbnRJZCI6ImRlZmF1bHQiLCJub25jZSI6Ii...}
              */
             state: string;
-        };
-        AmazonNotificationDto: {
-            /**
-             * @description Tipo da notificação SP-API (ex: ORDER_CHANGE, MFN_ORDER_STATUS_CHANGE).
-             * @example ORDER_CHANGE
-             */
-            NotificationType?: string;
-            /**
-             * @description Tipo da notificação em camelCase / EventBridge detail-type.
-             * @example ORDER_CHANGE
-             */
-            notificationType?: string;
-            /**
-             * @description Tipo de detalhe em eventos disparados via Amazon EventBridge.
-             * @example Amazon Selling Partner Notification
-             */
-            "detail-type"?: string;
-            /**
-             * @description ID da conta ou seller de origem.
-             * @example A21TJRUUN4KGV
-             */
-            SellerId?: string;
-            /** @description Dados ou payload do evento da notificação (contém AmazonOrderId, status, etc.). */
-            Payload: Record<string, never>;
-            /** @description Payload em minúsculo / formato EventBridge detail. */
-            payload?: Record<string, never>;
-            /** @description Detail em eventos nativos do Amazon EventBridge. */
-            detail?: Record<string, never>;
         };
         ProductSalesRowResponse: {
             /** Format: uuid */
@@ -2998,6 +2983,34 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HealthResponse"];
+                };
+            };
+        };
+    };
+    AppController_getReadiness: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadinessResponse"];
+                };
+            };
+            /** @description The database is not reachable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -4755,6 +4768,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description The line would pass 999 units. Nothing was added; the cart is as it was. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     CartController_removeItem: {
@@ -4924,7 +4946,7 @@ export interface operations {
                     "application/json": components["schemas"]["OrderWithPaymentResponse"];
                 };
             };
-            /** @description The address failed validation, the postal code is not a well-formed CEP, or `quotedShippingCents` is negative. */
+            /** @description The address failed validation, the postal code is not a well-formed CEP, `quotedShippingCents` is negative, or `buyerDocument` is not a valid CPF or CNPJ. Also when the chosen `paymentMethod` needs a `buyerDocument` and none was sent (`code: BUYER_DOCUMENT_REQUIRED`). Nothing is created. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -4951,7 +4973,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Freight could not be quoted. No order was created — retry is safe. */
+            /** @description Freight could not be quoted, or this store has no gateway for the chosen `paymentMethod`. No order was created — retry is safe, though the latter needs a different method and says so with `code: PAYMENT_METHOD_UNAVAILABLE`. */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -4985,6 +5007,15 @@ export interface operations {
                     "application/json": components["schemas"]["OrderWithPaymentResponse"];
                 };
             };
+            /** @description A field failed validation, or a new session is needed and its method needs a `buyerDocument` that was not sent (`code: BUYER_DOCUMENT_REQUIRED`). The open session, if any, is left as it was. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description No bearer token, or the token is expired or invalid. */
             401: {
                 headers: {
@@ -5012,7 +5043,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description The order is not CREATED (already paid, cancelled, refunded), or the provider reports its session as already completed. */
+            /** @description The order is not CREATED (already paid, cancelled, refunded), the provider reports its session as already completed (`code: PAYMENT_AWAITING_CONFIRMATION`), its session may still be paid at a gateway this store switched off (`code: PAYMENT_GATEWAY_OFF`, with `retryAfter` when known), or other payment requests for the order kept getting in first. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -5032,7 +5063,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description The payment provider is unreachable. The order is untouched; retry later. */
+            /** @description The payment provider is unreachable, or this store has no gateway for the payment method (`code: PAYMENT_METHOD_UNAVAILABLE`). The order stays unpaid; retry later, or with another method. */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -5494,6 +5525,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PaymentMethodsController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentMethodsResponse"];
                 };
             };
         };
@@ -6035,12 +6085,17 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                secret: string;
+            };
             cookie?: never;
         };
+        /** @description O envelope da própria plataforma. */
         requestBody: {
             content: {
-                "application/json": components["schemas"]["MercadoLivreWebhookDto"];
+                "application/json": {
+                    [key: string]: unknown;
+                };
             };
         };
         responses: {
@@ -6050,6 +6105,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WebhookAckResponse"];
+                };
+            };
+            /** @description Não foi possível confirmar que a plataforma enviou isto. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limit exceeded — this route allows 300 requests per minute. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description A credencial que autentica este webhook não está configurada, ou a conta não está conectada. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -6215,18 +6299,49 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
+        /** @description O envelope da própria plataforma. */
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ShopeeWebhookDto"];
+                "application/json": {
+                    [key: string]: unknown;
+                };
             };
         };
         responses: {
-            200: {
+            /** @description Recebido. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Não foi possível confirmar que a plataforma enviou isto. */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["WebhookAckResponse"];
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limit exceeded — this route allows 300 requests per minute. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description A credencial que autentica este webhook não está configurada, ou a conta não está conectada. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -6386,13 +6501,18 @@ export interface operations {
     IntegrationsController_amazonNotifications: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                "x-api-key": string;
+            };
             path?: never;
             cookie?: never;
         };
+        /** @description O envelope da própria plataforma. */
         requestBody: {
             content: {
-                "application/json": components["schemas"]["AmazonNotificationDto"];
+                "application/json": {
+                    [key: string]: unknown;
+                };
             };
         };
         responses: {
@@ -6402,6 +6522,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WebhookAckResponse"];
+                };
+            };
+            /** @description Não foi possível confirmar que a plataforma enviou isto. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limit exceeded — this route allows 300 requests per minute. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description A credencial que autentica este webhook não está configurada, ou a conta não está conectada. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };

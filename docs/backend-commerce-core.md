@@ -109,7 +109,8 @@ GET  /products                     catálogo público
 POST /cart/items                   { productId, quantity }
 GET  /cart                         o carrinho é do TOKEN — não há id de carrinho em URL nenhuma
 POST /shipping/quote               { postalCode } -> { options: [...] }
-POST /orders                       { shippingAddress, shippingOptionCode, quotedShippingCents }
+POST /orders                       { shippingAddress, shippingOptionCode, quotedShippingCents,
+                                     paymentMethod?, buyerDocument? }
                                    -> 201 { id, status: 'CREATED', payment: {...} }
 ```
 
@@ -121,6 +122,22 @@ opção escolhida. **O servidor re-cota** e recusa se não bater — o preço
 não vem do cliente.
 
 ### Pagar
+
+`GET /payments/methods` (pública) diz o que esta loja aceita:
+`{ methods, requiresBuyerDocument }`. Ofereça só o que está em `methods`, e peça
+o CPF ou CNPJ só para o que está em `requiresBuyerDocument`. A escolha vai em
+`paymentMethod` e `buyerDocument`, tanto em `POST /orders` quanto em
+`POST /orders/:id/pay`.
+
+Algumas recusas trazem `code` no corpo, e em nenhuma delas algo foi criado:
+
+- `PAYMENT_METHOD_UNAVAILABLE` (503): leia as formas de novo e peça outra.
+- `BUYER_DOCUMENT_REQUIRED` (400): peça o documento.
+- `PAYMENT_AWAITING_CONFIRMATION` (409, só em `/pay`): o provedor já tem o
+  pagamento e a confirmação está a caminho. Não ofereça outro.
+- `PAYMENT_GATEWAY_OFF` (409, só em `/pay`): a tentativa anterior é de um
+  provedor desligado e ainda pode ser paga. Outra só depois de `retryAfter`,
+  quando a API souber a data.
 
 `payment` na resposta do checkout é
 `{ mode, url, clientSecret, expiresAt }` e pode ser **`null`** quando o

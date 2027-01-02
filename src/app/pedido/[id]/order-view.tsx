@@ -2,9 +2,16 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 
-import { apiFetch, problemMessage, SessionEndedError } from "@/lib/api/browser";
+import {
+  apiFetch,
+  problemDetails,
+  problemMessage,
+  SessionEndedError,
+} from "@/lib/api/browser";
 import { Badge } from "@/components/badge";
+import { PaymentChoice, usePaymentChoice } from "@/components/payment-choice";
 import { Button } from "@/components/ui/button";
 import { WaitBar } from "@/components/wait-bar";
 import {
@@ -12,7 +19,14 @@ import {
   ORDER_STATUS_LABEL,
 } from "@/lib/order-status";
 import type { components } from "@/lib/api/schema";
-import { estimatedDelivery, formatBRL, formatOrderRef } from "@/lib/format";
+import { siteConfig } from "@/config/site";
+import {
+  estimatedDelivery,
+  formatBRL,
+  formatLongDateTime,
+  formatOrderRef,
+} from "@/lib/format";
+import type { PaymentMethods } from "@/lib/payment";
 
 type Order = components["schemas"]["OrderResponse"];
 type PaidOrder = components["schemas"]["OrderWithPaymentResponse"];
@@ -30,33 +44,63 @@ type PaidOrder = components["schemas"]["OrderWithPaymentResponse"];
 const FIRST_INTERVAL_MS = 2000;
 const MAX_INTERVAL_MS = 8000;
 const GIVE_UP_AFTER_MS = 60_000;
+/** A PIX is paid while this page is open, in another app: that takes longer. */
+const GIVE_UP_ON_PIX_AFTER_MS = 10 * 60_000;
 
 /** The statuses that mean the webhook has been and gone. */
 function isSettled(status: Order["status"]): boolean {
   return status !== "CREATED";
 }
 
+/** Why this order takes no payment right now, in the API's answer to trying. */
+type Hold = {
+  code: "PAYMENT_AWAITING_CONFIRMATION" | "PAYMENT_GATEWAY_OFF";
+  message: string;
+  retryAfter?: string;
+};
+
+async function holdFrom(response: Response): Promise<Hold | null> {
+  const { code, retryAfter } = await problemDetails(response);
+
+  return code === "PAYMENT_AWAITING_CONFIRMATION" ||
+    code === "PAYMENT_GATEWAY_OFF"
+    ? { code, retryAfter, message: await problemMessage(response) }
+    : null;
+}
+
 export function OrderView({
   initialOrder,
   cancelledAtProvider,
+  paymentMethods,
 }: {
   initialOrder: Order;
   cancelledAtProvider: boolean;
+  /** Null when they could not be read, or when the order no longer needs one. */
+  paymentMethods: PaymentMethods | null;
 }) {
   const [order, setOrder] = useState(initialOrder);
-  const [gaveUp, setGaveUp] = useState(false);
+  // Each round of polling ends on its own. Starting another is what makes the
+  // page look again after something happened to the payment.
+  const [round, setRound] = useState(1);
+  const [endedRound, setEndedRound] = useState(0);
+  const gaveUp = endedRound === round;
+  const [hold, setHold] = useState<Hold | null>(null);
   const [paying, setPaying] = useState(false);
   const [payError, setPayError] = useState<string | null>(null);
-  // Started inside the effect, not during render: reading the clock while
-  // rendering is impure, and a re-render would quietly restart the minute.
-  const startedAt = useRef<number | null>(null);
+  const payment = usePaymentChoice(paymentMethods, initialOrder.paymentMethod);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const holdRef = useRef<HTMLParagraphElement>(null);
+
+  const isPix = order.paymentMethod === "PIX";
+  const hasPix = isPix && Boolean(order.pixPayload);
 
   useEffect(() => {
     if (isSettled(order.status) || gaveUp) {
       return;
     }
 
-    startedAt.current ??= Date.now();
+    const giveUpAt =
+      Date.now() + (hasPix ? GIVE_UP_ON_PIX_AFTER_MS : GIVE_UP_AFTER_MS);
 
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout>;
@@ -67,8 +111,8 @@ export function OrderView({
         return;
       }
 
-      if (Date.now() - (startedAt.current ?? Date.now()) > GIVE_UP_AFTER_MS) {
-        setGaveUp(true);
+      if (Date.now() > giveUpAt) {
+        setEndedRound(round);
 
         return;
       }
@@ -90,7 +134,7 @@ export function OrderView({
       } catch (error) {
         // A dead session is not something polling can fix.
         if (error instanceof SessionEndedError) {
-          setGaveUp(true);
+          setEndedRound(round);
 
           return;
         }
@@ -106,23 +150,23 @@ export function OrderView({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [order.id, order.status, gaveUp]);
+  }, [order.id, order.status, hasPix, round, gaveUp]);
 
   const [checking, setChecking] = useState(false);
 
   const paid = order.status === "PAID";
-  const isPix = order.paymentMethod === "PIX";
-  const hasPix = isPix && Boolean(order.pixPayload);
 
   /**
-   * An order that has no way to be paid.
+   * An order the customer may have to pay from here.
    *
-   * Two ways to get here, and both are ordinary rather than broken. The
+   * Three ways to get here, and all are ordinary rather than broken. The
    * payment provider can be down at checkout — the order is still created,
    * its stock is still decremented, and `payment` comes back null, because an
    * order with the wrong total would be unfixable while a missing payment
    * session is not. Or the buyer reached the gateway and came back without paying,
-   * which only the marker on the cancel redirect can tell us.
+   * which only the marker on the cancel redirect can tell us. Or the gateway's
+   * tab was closed, which nothing tells us: it looks like a late confirmation,
+   * so the form comes once the wait is over. The API refuses a second payment.
    *
    * PIX orders with a payload do not need payment redirection: their QR and
    * Copia e Cola credentials are right here on this page.
@@ -130,8 +174,12 @@ export function OrderView({
   const needsPayment =
     order.status === "CREATED" &&
     !hasPix &&
-    (order.paymentUrl === null || cancelledAtProvider);
-  const waitingCard = order.status === "CREATED" && !needsPayment && !hasPix;
+    !hold &&
+    (order.paymentUrl === null || cancelledAtProvider || gaveUp);
+  const waitingCard =
+    order.status === "CREATED" && !needsPayment && !hasPix && !hold;
+  /** Here only because the wait is over, so the money may be on its way. */
+  const maybePaid = order.paymentUrl !== null && !cancelledAtProvider;
   const arrival = estimatedDelivery(order.paidAt, order.shippingEtaDays);
 
   async function checkStatus() {
@@ -148,6 +196,12 @@ export function OrderView({
   }
 
   async function pay() {
+    const fields = payment.read();
+
+    if (!fields) {
+      return;
+    }
+
     setPaying(true);
     setPayError(null);
 
@@ -156,7 +210,27 @@ export function OrderView({
     try {
       const response = await apiFetch(`/api/orders/${order.id}/pay`, {
         method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(fields),
       });
+
+      if (await payment.refused(response, fields.paymentMethod)) {
+        return;
+      }
+
+      const held = await holdFrom(response);
+
+      if (held) {
+        payment.forgetDocument();
+        // The form goes away with the button that had the focus.
+        flushSync(() => {
+          setHold(held);
+          setRound((current) => current + 1);
+        });
+        holdRef.current?.focus();
+
+        return;
+      }
 
       if (!response.ok) {
         setPayError(await problemMessage(response));
@@ -168,7 +242,18 @@ export function OrderView({
 
       if (next.payment?.mode === "hosted" && next.payment.url) {
         leaving = true;
+        payment.forgetDocument();
         window.location.href = next.payment.url;
+
+        return;
+      }
+
+      // A PIX is paid on this page, where its code takes the place of the form.
+      if (next.paymentMethod === "PIX" && next.pixPayload) {
+        payment.forgetDocument();
+        setOrder(next);
+        setRound((current) => current + 1);
+        headingRef.current?.focus();
 
         return;
       }
@@ -197,7 +282,9 @@ export function OrderView({
         Pedido #{formatOrderRef(order.id)}
       </p>
 
-      <h1 className="text-h1">Recebemos seu pedido</h1>
+      <h1 ref={headingRef} tabIndex={-1} className="text-h1 outline-none">
+        Recebemos seu pedido
+      </h1>
 
       {hasPix && order.status === "CREATED" ? (
         <PixPaymentBlock
@@ -207,7 +294,7 @@ export function OrderView({
         />
       ) : null}
 
-      {waitingCard && !gaveUp ? (
+      {waitingCard ? (
         <div className="flex w-full max-w-[420px] flex-col gap-4">
           <p className="type-meta">Confirmando o pagamento</p>
           <WaitBar label="Confirmando o pagamento" />
@@ -219,30 +306,33 @@ export function OrderView({
         </div>
       ) : null}
 
-      {waitingCard && gaveUp ? (
-        <div className="flex w-full max-w-[420px] flex-col gap-4">
-          <p className="type-meta text-muted">Ainda confirmando</p>
-          <p className="text-small text-muted">
-            A confirmação está demorando mais que o normal. Seu pedido está
-            registrado e nada se perdeu — assim que o processador responder,
-            enviamos um e-mail. Você pode fechar esta página.
-          </p>
-        </div>
+      {hold && order.status === "CREATED" ? (
+        <HoldNotice hold={hold} looking={!gaveUp} messageRef={holdRef} />
       ) : null}
 
       {needsPayment ? (
         <div className="flex w-full max-w-[420px] flex-col gap-4">
-          <p className="type-meta text-muted">Pagamento pendente</p>
+          <p className="type-meta text-muted">
+            {maybePaid ? "Ainda confirmando" : "Pagamento pendente"}
+          </p>
 
           <p className="text-small text-muted">
-            {order.paymentUrl === null
-              ? "Não foi possível abrir o pagamento quando o pedido foi criado. O pedido está guardado e as peças já saíram do estoque para você."
-              : "Você voltou sem concluir o pagamento. O pedido está guardado e as peças já saíram do estoque para você."}
+            {maybePaid
+              ? "A confirmação está demorando mais que o normal. Se você já pagou, não precisa fazer nada: enviamos um e-mail quando ela chegar. Se saiu antes de pagar, pague por aqui."
+              : order.paymentUrl === null
+                ? "Não foi possível abrir o pagamento quando o pedido foi criado. O pedido está guardado e as peças já saíram do estoque para você."
+                : "Você voltou sem concluir o pagamento. O pedido está guardado e as peças já saíram do estoque para você."}
           </p>
+
+          <PaymentChoice choice={payment} narrow />
 
           {/* Ink, not rust. §1 rations rust to four places and the recovery CTA
               it names is the stock conflict's, not this one. */}
-          <Button type="button" disabled={paying} onClick={() => void pay()}>
+          <Button
+            type="button"
+            disabled={paying || !payment.method}
+            onClick={() => void pay()}
+          >
             {paying ? "Abrindo o pagamento" : "Pagar pedido"}
           </Button>
 
@@ -252,7 +342,9 @@ export function OrderView({
             </p>
           ) : null}
 
-          <p className="text-small text-muted">Nada foi cobrado ainda.</p>
+          {maybePaid ? null : (
+            <p className="text-small text-muted">Nada foi cobrado ainda.</p>
+          )}
         </div>
       ) : null}
 
@@ -276,6 +368,56 @@ export function OrderView({
         <Link href="/minha-conta/pedidos">Ver meus pedidos</Link>
       </Button>
     </section>
+  );
+}
+
+/** Takes the place of the payment form while the API refuses a new payment. */
+function HoldNotice({
+  hold,
+  looking,
+  messageRef,
+}: {
+  hold: Hold;
+  looking: boolean;
+  messageRef: React.Ref<HTMLParagraphElement>;
+}) {
+  const { email } = siteConfig.legal.contact;
+  const awaiting = hold.code === "PAYMENT_AWAITING_CONFIRMATION";
+
+  return (
+    <div className="flex w-full max-w-[420px] flex-col gap-4">
+      <p className="type-meta">
+        {awaiting ? "Confirmando o pagamento" : "Pagamento em espera"}
+      </p>
+      {awaiting && looking ? <WaitBar label="Confirmando o pagamento" /> : null}
+      <p
+        ref={messageRef}
+        tabIndex={-1}
+        className="text-small text-muted outline-none"
+      >
+        {hold.message}
+      </p>
+      {awaiting ? null : (
+        <>
+          {hold.retryAfter ? (
+            <p className="text-small text-muted">
+              Você pode tentar de novo a partir de{" "}
+              {formatLongDateTime(hold.retryAfter)}.
+            </p>
+          ) : null}
+          <p className="text-small text-muted">
+            Para resolver antes, escreva para{" "}
+            <a
+              href={`mailto:${email}`}
+              className="text-ink underline hover:text-rust"
+            >
+              {email}
+            </a>
+            .
+          </p>
+        </>
+      )}
+    </div>
   );
 }
 
@@ -399,12 +541,12 @@ function PixPaymentBlock({
       {order.pixPayload && (
         <div className="flex flex-col gap-2">
           <label className="type-meta text-muted">Código Copia e Cola</label>
-          <div className="flex gap-2">
+          <div className="flex flex-col gap-2 sm:flex-row">
             <input
               type="text"
               readOnly
               value={order.pixPayload}
-              className="flex-1 border border-hairline bg-surface px-3 py-2 font-mono text-[12px] text-muted select-all"
+              className="min-w-0 border border-hairline bg-surface px-3 py-2 font-mono text-[12px] text-muted select-all sm:flex-1"
               onClick={(e) => (e.target as HTMLInputElement).select()}
             />
             <Button

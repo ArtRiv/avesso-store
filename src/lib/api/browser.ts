@@ -100,7 +100,19 @@ export async function apiFetch(
 }
 
 /** The JSON body these routes return when they refuse. */
-type ProblemBody = { error?: string };
+type ProblemBody = { error?: string; code?: string; retryAfter?: string };
+
+/**
+ * What came with a refusal, for the ones whose status alone does not explain
+ * them. Empty without a JSON body. Leaves the response readable.
+ */
+export async function problemDetails(response: Response): Promise<ProblemBody> {
+  try {
+    return (await response.clone().json()) as ProblemBody;
+  } catch {
+    return {};
+  }
+}
 
 /**
  * Reads the message a BFF route sent, falling back to something honest when a

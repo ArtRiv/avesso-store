@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { unwrap } from "@/lib/api/client";
 import { SessionPaused } from "@/components/session-paused";
 import { customerApi, sessionPaused } from "@/lib/auth/session";
+import { paymentMethodsOrNull } from "@/lib/payment-methods";
 import { readPhotos } from "@/lib/product-photos";
 import type { components } from "@/lib/api/schema";
 
@@ -34,13 +35,20 @@ export default async function CheckoutPage() {
   }
 
   const cart = await loadCart();
-  const photos = await readPhotos(cart.items.map((item) => item.product.id));
+  const [photos, paymentMethods] = await Promise.all([
+    readPhotos(cart.items.map((item) => item.product.id)),
+    paymentMethodsOrNull(),
+  ]);
 
   return (
     <>
       <CheckoutHeader />
       <main className="flex flex-1 flex-col">
-        <CheckoutView initialCart={cart} photos={photos} />
+        <CheckoutView
+          initialCart={cart}
+          photos={photos}
+          paymentMethods={paymentMethods}
+        />
       </main>
     </>
   );

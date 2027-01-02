@@ -5,6 +5,7 @@ import { unwrap } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
 import { badRequest, errorResponse } from "@/lib/auth/api-response";
 import { customerApi } from "@/lib/auth/session";
+import { readPaymentFields } from "@/lib/payment";
 import type { components } from "@/lib/api/schema";
 
 type Address = components["schemas"]["ShippingAddressDto"];
@@ -47,7 +48,6 @@ export async function POST(request: NextRequest) {
     shippingAddress?: unknown;
     shippingOptionCode?: unknown;
     quotedShippingCents?: unknown;
-    paymentMethod?: unknown;
   };
 
   const address = readAddress(form.shippingAddress);
@@ -72,12 +72,11 @@ export async function POST(request: NextRequest) {
     return badRequest("Recalcule o frete antes de finalizar.");
   }
 
-  const validMethods = ["PIX", "CREDIT_CARD", "STRIPE"] as const;
-  const paymentMethod =
-    typeof form.paymentMethod === "string" &&
-    (validMethods as readonly string[]).includes(form.paymentMethod)
-      ? (form.paymentMethod as (typeof validMethods)[number])
-      : undefined;
+  const [payment, invalid] = readPaymentFields(body);
+
+  if (invalid !== null) {
+    return badRequest(invalid);
+  }
 
   const api = await customerApi();
 
@@ -92,19 +91,23 @@ export async function POST(request: NextRequest) {
           shippingAddress: address,
           shippingOptionCode: form.shippingOptionCode,
           quotedShippingCents: form.quotedShippingCents,
-          ...(paymentMethod ? { paymentMethod } : {}),
+          ...payment,
         },
       }),
     );
 
     return NextResponse.json(order, { status: 201 });
   } catch (error) {
-
     if (error instanceof ApiError && error.isUnauthorized) {
       return NextResponse.json({ error: "Sessão expirada." }, { status: 401 });
     }
 
-    return errorResponse(error, COPY);
+    return errorResponse(
+      error,
+      payment.buyerDocument
+        ? { ...COPY, 400: "Confira o endereço e o CPF ou CNPJ." }
+        : COPY,
+    );
   }
 }
 

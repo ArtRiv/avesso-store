@@ -186,9 +186,14 @@ antes do pagamento."
 **07 — Checkout**: três seções numeradas `01 Entrega`, `02 Pagamento`,
 `03 Revisão`, todas visíveis ao mesmo tempo, separadas por fios — **sem
 wizard**. Entrega: CEP + `Calcular frete`, depois endereço preenchido e as
-opções de frete como radios de fio. Pagamento: bloco da Stripe com nota
-"Os dados do cartão são digitados no campo da Stripe. A AVESSO não recebe
-nem armazena o número." Revisão: itens compactos + totais. CTA:
+opções de frete como radios de fio. Pagamento: um bloco por forma que
+`GET /payments/methods` responde, a primeira já escolhida. A que está em
+`requiresBuyerDocument` mostra o campo `CPF ou CNPJ` (mono, com máscara, aceita
+letras) e a nota "O processador do pagamento exige para emitir a cobrança.".
+Sem nenhuma forma, ou sem resposta, uma frase e `Tentar de novo` no lugar dos
+blocos, e o CTA fica desligado. Quando a API recusa a forma escolhida, a lista é
+lida de novo, sem nada escolhido, com "Esta forma de pagamento não está mais
+disponível. Escolha outra." acima dela. Revisão: itens compactos + totais. CTA:
 `Finalizar pedido — R$ 522,30`.
 Quando o pedido pode ter sido criado sem que a resposta chegasse (504, ou 409
 com a sacola já vazia e nenhuma peça em falta), o CTA dá lugar a "O pedido pode
@@ -203,8 +208,19 @@ esta página: enviamos um e-mail quando o pagamento for aprovado.", tabela
 Status/Itens/Frete/Total, `Ver meus pedidos`.
 *Confirmado*: badge `Pago` em moss, `Entrega estimada entre 26 e 28 de
 agosto`, nota sobre rastreio, mesma tabela com Status `Pago`.
+*Pagamento pendente*: a mesma escolha de forma e o mesmo campo de documento do
+checkout, um bloco por linha, e `Pagar pedido`. Um PIX novo aparece na própria
+página, que o acompanha por dez minutos.
+*Ainda confirmando*: passado um minuto sem confirmação de um cartão, a mesma
+escolha aparece, com "Se você já pagou, não precisa fazer nada" e sem dizer que
+nada foi cobrado. Se o processador já tem o pagamento, a página volta a
+*Aguardando*, com "O pagamento já foi feito e a confirmação está a caminho.".
+*Pagamento em espera*: quando a tentativa anterior é de um processador desligado
+e ainda pode ser paga, uma frase diz isso no lugar do formulário, com a data em
+que outra será aceita, se houver, e o e-mail da loja.
 
-**10 — Conflito de estoque**: item removido marcado em clay com nome e
+**10 — Conflito de estoque** (no celular, badge e preço descem para baixo do
+nome): item removido marcado em clay com nome e
 preço riscados e `filter:grayscale(1)` · banner no topo do resumo com
 borda `clay`, rótulo meta `Sacola atualizada` e o texto "A Camiseta
 Listrada Marinho esgotou enquanto você finalizava. Removemos da sacola —

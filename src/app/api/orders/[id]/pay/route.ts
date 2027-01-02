@@ -3,8 +3,9 @@ import { NextResponse } from "next/server";
 
 import { unwrap } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
-import { errorResponse } from "@/lib/auth/api-response";
+import { badRequest, errorResponse } from "@/lib/auth/api-response";
 import { customerApi } from "@/lib/auth/session";
+import { readPaymentFields } from "@/lib/payment";
 
 /**
  * The recovery path, and the reason a failed payment never costs an order.
@@ -18,15 +19,16 @@ import { customerApi } from "@/lib/auth/session";
  * It returns the **existing open session** rather than issuing a second one:
  * two live ways to pay the same order is how a buyer gets charged twice.
  *
- * No body is sent. `paymentMode` is optional and would insist on a UI this
- * storefront cannot render — see src/app/api/orders/route.ts.
+ * The body is optional and may change the method, which replaces that session.
+ * `paymentMode` is not sent: it would insist on a UI this storefront cannot
+ * render — see src/app/api/orders/route.ts.
  */
 const COPY = {
+  400: "Confira o CPF ou CNPJ.",
   404: "Pedido não encontrado.",
-  // Already paid, cancelled, refunded — or the provider says the session has
-  // completed, which means the money is in flight and only the confirmation
-  // is late. Reloading is genuinely the right advice for that last one.
-  409: "Este pedido não está mais aguardando pagamento. Recarregue a página.",
+  // Without a code: paid, cancelled or refunded in the meantime, or another
+  // request to pay it is running. The order itself tells which.
+  409: "A situação deste pedido mudou. Recarregue a página para conferir.",
   429: "Muitas tentativas de pagamento. Aguarde um momento.",
   503: "O processador de pagamento está fora do ar. Seu pedido está guardado — tente novamente em instantes.",
 } as const;
@@ -37,18 +39,12 @@ export async function POST(
 ) {
   const { id } = await context.params;
 
-  let paymentMethod: "PIX" | "CREDIT_CARD" | "STRIPE" | undefined;
-  try {
-    const body = (await request.json()) as { paymentMethod?: unknown };
-    const validMethods = ["PIX", "CREDIT_CARD", "STRIPE"] as const;
-    if (
-      typeof body?.paymentMethod === "string" &&
-      (validMethods as readonly string[]).includes(body.paymentMethod)
-    ) {
-      paymentMethod = body.paymentMethod as (typeof validMethods)[number];
-    }
-  } catch {
-    // Empty body is valid and expected in normal /pay calls
+  // No body at all is a valid call: it keeps the method the order has.
+  const body: unknown = await request.json().catch(() => null);
+  const [payment, invalid] = readPaymentFields(body);
+
+  if (invalid !== null) {
+    return badRequest(invalid);
   }
 
   const api = await customerApi();
@@ -61,13 +57,12 @@ export async function POST(
     const order = unwrap(
       await api.POST("/orders/{id}/pay", {
         params: { path: { id } },
-        body: paymentMethod ? { paymentMethod } : {},
+        body: payment,
       }),
     );
 
     return NextResponse.json(order);
   } catch (error) {
-
     if (error instanceof ApiError && error.isUnauthorized) {
       return NextResponse.json({ error: "Sessão expirada." }, { status: 401 });
     }

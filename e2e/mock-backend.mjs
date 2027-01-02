@@ -244,6 +244,76 @@ let orders = [
   },
 ];
 
+// Formas de pagamento desta loja, que cada teste pode trocar.
+const DEFAULT_PAYMENTS = {
+  methods: ['PIX', 'CREDIT_CARD'],
+  requiresBuyerDocument: ['PIX'],
+  /** Falso: GET /payments/methods responde 503. */
+  listed: true,
+  /** Falso: o gateway caiu, e o pedido nasce sem como pagar. */
+  gatewayUp: true,
+  /** O que houve com a cobrança aberta: 'open', 'paid' ou 'gateway-off'. */
+  session: 'open',
+  /** Quando a cobrança de um gateway desligado deixa de poder ser paga. */
+  retryAfter: undefined,
+};
+let payments = DEFAULT_PAYMENTS;
+
+/** A cobrança aberta de cada pedido, por id. */
+const sessions = new Map();
+
+const PIX_PAYLOAD = '00020126580014br.gov.bcb.pix2536e2e-pix-copia-e-cola-test-payload5204000053039865405169.805802BR5912AVESSO STORE6009SAO PAULO62070503***6304ABCD';
+const PIX_QR = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+
+/** A recusa que a API dá à forma de pagamento, ou null. */
+function paymentRefusal({ paymentMethod, buyerDocument }) {
+  if (!payments.methods.includes(paymentMethod)) {
+    return [503, { statusCode: 503, error: 'Service Unavailable', code: 'PAYMENT_METHOD_UNAVAILABLE', message: 'No gateway' }];
+  }
+  if (buyerDocument !== undefined && !/^(\d{11}|[0-9A-Z]{12}\d{2})$/.test(buyerDocument)) {
+    return [400, { statusCode: 400, error: 'Bad Request', message: ['buyerDocument must be a valid CPF or CNPJ'] }];
+  }
+  if (payments.requiresBuyerDocument.includes(paymentMethod) && !buyerDocument) {
+    return [400, { statusCode: 400, error: 'Bad Request', code: 'BUYER_DOCUMENT_REQUIRED', message: 'Document required' }];
+  }
+  return null;
+}
+
+/** Abre a cobrança do pedido. A página do gateway aqui é a volta dele para a loja. */
+function openPayment(order, paymentMethod) {
+  const isPix = paymentMethod === 'PIX';
+  const url = isPix ? null : `http://localhost:5173/checkout/success?order=${order.id}`;
+  Object.assign(order, {
+    paymentMethod,
+    paymentUrl: url,
+    pixPayload: isPix ? PIX_PAYLOAD : null,
+    pixQrCode: isPix ? PIX_QR : null,
+  });
+  const payment = { mode: 'hosted', url, clientSecret: null, expiresAt: '2027-12-31T00:00:00.000Z' };
+  sessions.set(order.id, { paymentMethod, payment });
+  return payment;
+}
+
+/** O que POST /orders/:id/pay responde, na ordem em que a API decide. */
+function payOrder(order, body) {
+  const conflict = (extra) => [409, { statusCode: 409, error: 'Conflict', message: 'Cannot be paid', ...extra }];
+  if (order.status !== 'CREATED') return conflict();
+
+  const paymentMethod = body.paymentMethod ?? order.paymentMethod;
+  const open = sessions.get(order.id);
+  if (open && payments.session === 'paid') return conflict({ code: 'PAYMENT_AWAITING_CONFIRMATION' });
+  if (open && payments.session === 'gateway-off') {
+    return conflict({ code: 'PAYMENT_GATEWAY_OFF', retryAfter: payments.retryAfter });
+  }
+  // A cobrança que já existe volta como está, sem pedir o documento de novo.
+  if (open?.paymentMethod === paymentMethod) return [200, { ...order, payment: open.payment }];
+
+  const refusal = paymentRefusal({ ...body, paymentMethod });
+  if (refusal) return refusal;
+  const payment = openPayment(order, paymentMethod);
+  return [200, { ...order, payment }];
+}
+
 function updateCartTotals() {
   cart.itemCount = cart.items.reduce((sum, i) => sum + i.quantity, 0);
   cart.itemsSubtotalCents = cart.items.reduce((sum, i) => sum + i.priceCents * i.quantity, 0);
@@ -421,6 +491,28 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 200, withPermissions(target));
   }
 
+  // Formas de pagamento
+  if (path === '/__payments' && method === 'POST') {
+    payments = { ...DEFAULT_PAYMENTS, ...(await parseBody(req)) };
+    return sendJson(res, 200, payments);
+  }
+
+  if (path === '/payments/methods' && method === 'GET') {
+    return payments.listed
+      ? sendJson(res, 200, {
+          methods: payments.methods,
+          requiresBuyerDocument: payments.requiresBuyerDocument,
+        })
+      : sendJson(res, 503, { statusCode: 503, error: 'Service Unavailable', message: 'down' });
+  }
+
+  // Esgota um tamanho que está na sacola
+  if (path === '/__sell-out' && method === 'POST') {
+    const { variantId } = await parseBody(req);
+    cart.items.find((i) => i.variantId === variantId).variant.stockQuantity = 0;
+    return sendJson(res, 200, cart);
+  }
+
   // Sacola (Cart)
   if (path === '/cart' && method === 'GET') {
     return sendJson(res, 200, cart);
@@ -451,6 +543,11 @@ const server = http.createServer(async (req, res) => {
     if (!targetVariant) {
       targetVariant = { id: variantId, label: 'M', stockQuantity: 10 };
       targetProduct = defaultProduct;
+    }
+
+    const held = cart.items.find((i) => i.variantId === variantId)?.quantity ?? 0;
+    if (held + quantity > 999) {
+      return sendJson(res, 409, { statusCode: 409, error: 'Conflict', message: 'A cart can hold at most 999 units of the same size' });
     }
 
     const existingIndex = cart.items.findIndex((i) => i.variantId === variantId);
@@ -540,8 +637,12 @@ const server = http.createServer(async (req, res) => {
   // Checkout / Criação de Pedido
   if (path === '/orders' && method === 'POST') {
     const body = await parseBody(req);
+    const refusal = paymentRefusal(body);
+    if (refusal) return sendJson(res, ...refusal);
+    if (cart.items.some((i) => i.variant.stockQuantity < i.quantity)) {
+      return sendJson(res, 409, { statusCode: 409, error: 'Conflict', message: 'Insufficient stock' });
+    }
     const orderId = `ord-${Date.now().toString().slice(-6)}`;
-    const methodChoice = body.paymentMethod || 'PIX';
     const subtotal = cart.itemsSubtotalCents || 14990;
     const shipping = body.quotedShippingCents || 1990;
     const total = subtotal + shipping;
@@ -555,9 +656,10 @@ const server = http.createServer(async (req, res) => {
       shippingOptionCode: body.shippingOptionCode || 'padrao-sudeste',
       shippingCarrier: 'Correios',
       shippingEtaDays: 5,
-      paymentMethod: methodChoice,
-      pixPayload: methodChoice === 'PIX' ? '00020126580014br.gov.bcb.pix2536e2e-pix-copia-e-cola-test-payload5204000053039865405169.805802BR5912AVESSO STORE6009SAO PAULO62070503***6304ABCD' : null,
-      pixQrCode: methodChoice === 'PIX' ? 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==' : null,
+      paymentMethod: body.paymentMethod,
+      paymentUrl: null,
+      pixPayload: null,
+      pixQrCode: null,
       shippingLine1: body.shippingAddress?.street ? `${body.shippingAddress.street}, ${body.shippingAddress.number || ''}` : 'Rua Aurora, 148',
       shippingLine2: body.shippingAddress?.complement || null,
       shippingCity: body.shippingAddress?.city || 'São Paulo',
@@ -606,12 +708,13 @@ const server = http.createServer(async (req, res) => {
       createdAt: new Date().toISOString(),
     };
 
+    const payment = payments.gatewayUp ? openPayment(newOrder, body.paymentMethod) : null;
     orders.unshift(newOrder);
     // Limpa a sacola após pedido realizado
     cart.items = [];
     updateCartTotals();
 
-    return sendJson(res, 201, newOrder);
+    return sendJson(res, 201, { ...newOrder, payment });
   }
 
   // Detalhes do Pedido
@@ -679,6 +782,14 @@ const server = http.createServer(async (req, res) => {
     ord.labelUrl = 'https://sandbox.melhorenvio.com.br/labels/mock-label.pdf';
     ord.labelPurchasedAt = new Date().toISOString();
     return sendJson(res, 200, ord);
+  }
+
+  // Pagar de novo um pedido que ainda espera pagamento
+  if (path.startsWith('/orders/') && path.endsWith('/pay') && method === 'POST') {
+    const body = await parseBody(req);
+    const ord = orders.find((o) => o.id === path.split('/')[2]);
+    if (!ord) return sendJson(res, 404, { statusCode: 404, error: 'Not Found', message: 'Order not found' });
+    return sendJson(res, ...payOrder(ord, body));
   }
 
   // Transições de Pedido (Admin: mark-paid, ship, deliver, cancel, refund)

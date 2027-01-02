@@ -16,7 +16,7 @@ Storefront de e-commerce moderno e responsivo desenvolvido com Next.js 16 (App R
 - **Catálogo & PDP**: Navegação por categorias, filtros, ordenação e seleção dinâmica de variantes de produtos.
 - **Sacola de Compras**: Gestão de itens reativa com cálculo de subtotal e quantidades no servidor.
 - **Cálculo de Frete**: Integração com Melhor Envio e faixas de CEP com consulta automática de endereço via CEP.
-- **Checkout Híbrido**: Pagamentos transparentes com Pix (QR Code dinâmico do Asaas) e Cartão de crédito (Mercado Pago).
+- **Checkout Híbrido**: Oferece as formas que a API tem configuradas: Pix (QR Code dinâmico do Asaas), Cartão de crédito (Mercado Pago) ou Stripe. Pede o CPF ou CNPJ só quando a forma exige, e não o guarda.
 - **Área do Cliente**: Histórico e detalhamento de pedidos em tempo real (`/minha-conta/pedidos`).
 - **Painel Administrativo (`/admin`)**: Gestão de catálogo e variantes, acompanhamento de pedidos, emissão de etiquetas de envio, relatórios de vendas e gestão de acesso da equipe (`staff.manage`).
 - **Customização de Marca**: Identidade visual (cores, logo, nome da loja) centralizada em `src/config/site.ts`.

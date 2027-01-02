@@ -7,6 +7,7 @@ import { unwrap } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
 import { SessionPaused } from "@/components/session-paused";
 import { customerApi, sessionPaused } from "@/lib/auth/session";
+import { paymentMethodsOrNull } from "@/lib/payment-methods";
 import type { components } from "@/lib/api/schema";
 
 import { OrderView } from "./order-view";
@@ -34,6 +35,8 @@ export default async function OrderPage(props: PageProps<"/pedido/[id]">) {
   }
 
   const order = await loadOrder(id);
+  const paymentMethods =
+    order.status === "CREATED" ? await paymentMethodsOrNull() : null;
 
   return (
     <>
@@ -47,6 +50,7 @@ export default async function OrderPage(props: PageProps<"/pedido/[id]">) {
         <OrderView
           initialOrder={order}
           cancelledAtProvider={pagamento === "cancelado"}
+          paymentMethods={paymentMethods}
         />
       </main>
       <SiteFooter />

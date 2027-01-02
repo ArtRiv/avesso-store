@@ -16,7 +16,6 @@ import type { components } from "@/lib/api/schema";
 const COPY = {
   400: "Quantidade inválida.",
   404: "Esta peça não está mais na sacola.",
-  409: "Este tamanho acabou de esgotar.",
 } as const;
 
 const MAX_QUANTITY = 999;

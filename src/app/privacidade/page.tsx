@@ -116,7 +116,10 @@ export default function PrivacidadePage() {
         </div>
 
         <div className="mt-12 border-t border-hairline pt-8">
-          <Link href="/" className="type-meta text-muted hover:text-ink">
+          <Link
+            href="/"
+            className="type-meta inline-flex min-h-6 items-center text-muted hover:text-ink"
+          >
             ← Voltar para a página inicial
           </Link>
         </div>

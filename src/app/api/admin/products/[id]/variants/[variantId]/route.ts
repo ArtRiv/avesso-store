@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 
-import { readJson, withAdminApi } from "@/lib/admin/route";
+import { readJson, serviceBusy, withAdminApi } from "@/lib/admin/route";
 import { assertOk, unwrap } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
 import { adminAccess } from "@/lib/admin/session";
@@ -138,6 +138,10 @@ export async function DELETE(
       { error: "Esta conta não tem permissão para remover um tamanho." },
       { status: 403 },
     );
+  }
+
+  if (access === "busy") {
+    return serviceBusy();
   }
 
   const api = await customerApi();

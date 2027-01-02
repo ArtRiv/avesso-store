@@ -13,10 +13,12 @@ vi.mock("next/navigation", () => ({
   redirect: (href: string) => {
     throw new Error(`redirect ${href}`);
   },
+  unstable_rethrow: () => {},
 }));
 
 import AdminIndex from "@/app/admin/page";
 
+import { withAdminApi } from "./route";
 import { adminAccess, openSections, requireAdminApi } from "./session";
 
 function signedInWith(...permissions: string[]) {
@@ -39,6 +41,36 @@ describe("who the panel opens for", () => {
       expect(await adminAccess()).toBe("granted");
     },
   );
+
+  it.each([429, 500, 503])("is busy, not closed, on a %i", async (status) => {
+    GET.mockResolvedValue({ response: new Response(null, { status }) });
+
+    expect(await adminAccess()).toBe("busy");
+    await expect(requireAdminApi()).rejects.toThrow("ocupado");
+    await expect(AdminIndex()).rejects.toThrow("ocupado");
+  });
+
+  it("is busy when the API cannot be reached", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    GET.mockRejectedValue(new TypeError("fetch failed"));
+
+    expect(await adminAccess()).toBe("busy");
+    expect(await openSections()).toEqual([]);
+  });
+
+  it("answers a panel route with a 503 while it is busy", async () => {
+    GET.mockResolvedValue({ response: new Response(null, { status: 429 }) });
+    const call = vi.fn();
+
+    expect((await withAdminApi({}, call)).status).toBe(503);
+    expect(call).not.toHaveBeenCalled();
+  });
+
+  it("asks to sign in again on a 401", async () => {
+    GET.mockResolvedValue({ response: new Response(null, { status: 401 }) });
+
+    expect(await adminAccess()).toBe("signed-out");
+  });
 
   it("stays closed for a shopper", async () => {
     signedInWith();

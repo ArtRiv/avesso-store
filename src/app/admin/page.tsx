@@ -1,7 +1,11 @@
 import { redirect } from "next/navigation";
 
 import { PageHeader } from "@/components/admin/page-parts";
-import { openSections } from "@/lib/admin/session";
+import {
+  adminAccess,
+  AdminAccessError,
+  openSections,
+} from "@/lib/admin/session";
 
 /**
  * The panel has no dashboard, so /admin is not a page — it is a doorway to the
@@ -12,6 +16,10 @@ import { openSections } from "@/lib/admin/session";
  * than arriving where the work starts.
  */
 export default async function AdminIndex() {
+  if ((await adminAccess()) === "busy") {
+    throw new AdminAccessError("busy");
+  }
+
   const [first] = await openSections();
 
   if (first) {

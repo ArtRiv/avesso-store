@@ -1,6 +1,6 @@
 import "server-only";
 
-import { redirect } from "next/navigation";
+import { redirect, unstable_rethrow } from "next/navigation";
 import { cache } from "react";
 
 import { apiAs } from "@/lib/api/client";
@@ -31,7 +31,12 @@ import { sectionsFor, type SectionHref } from "./sections";
  * makes is permission-checked at the backend and answers 403 or 404 on its
  * own; hiding a button has never protected anything.
  */
-export type AdminAccess = "granted" | "denied" | "signed-out";
+export type AdminAccess =
+  | "granted"
+  | "denied"
+  | "signed-out"
+  /** The API did not say: too many requests, or a failure on its side. */
+  | "busy";
 
 /**
  * Memoised per render pass, never across requests.
@@ -51,7 +56,18 @@ export const adminAccess = cache(async (): Promise<AdminAccess> => {
 const askMe = cache(async () => {
   const api = await customerApi();
 
-  return api ? api.GET("/auth/me") : null;
+  if (!api) {
+    return null;
+  }
+
+  try {
+    return await api.GET("/auth/me");
+  } catch (error) {
+    unstable_rethrow(error);
+    console.error("[admin] acesso sem resposta:", error);
+
+    return { data: undefined, response: new Response(null, { status: 503 }) };
+  }
 });
 
 /** The panel screens this account can open, in menu order. */
@@ -113,19 +129,25 @@ function accessFrom({
   // 401 here means the token expired between the proxy's refresh and this
   // render. The browser repairs that on its next call; from the panel's point
   // of view there is no usable session right now.
-  return response.status === 401 ? "signed-out" : "denied";
+  if (response.status === 401) {
+    return "signed-out";
+  }
+
+  return response.status === 429 || response.status >= 500 ? "busy" : "denied";
 }
+
+const ACCESS_ERROR: Readonly<Record<Exclude<AdminAccess, "granted">, string>> = {
+  "signed-out": "A sessão expirou.",
+  denied: "Esta conta não tem acesso ao painel.",
+  busy: "O serviço está ocupado.",
+};
 
 /** Thrown when a panel screen runs without the permission it needs. */
 export class AdminAccessError extends Error {
   readonly access: Exclude<AdminAccess, "granted">;
 
   constructor(access: Exclude<AdminAccess, "granted">) {
-    super(
-      access === "signed-out"
-        ? "A sessão expirou."
-        : "Esta conta não tem acesso ao painel.",
-    );
+    super(ACCESS_ERROR[access]);
     this.name = "AdminAccessError";
     this.access = access;
   }

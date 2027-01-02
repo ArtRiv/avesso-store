@@ -14,7 +14,7 @@ type AdminApi = ReturnType<typeof apiAs>;
 /**
  * The half every panel route handler shares.
  *
- * Two refusals before the call and one translation after it:
+ * Three refusals before the call and one translation after it:
  *
  * - **no session** is a 401, which the browser client answers with one refresh
  *   and one retry (src/lib/api/browser.ts). It must be a 401 and not a
@@ -23,6 +23,7 @@ type AdminApi = ReturnType<typeof apiAs>;
  *   backend. This is not the security check — the backend re-asks on every
  *   call and refuses on its own authority — it is what stops the panel from
  *   spending a request to be told what it could already tell.
+ * - **no answer about the rights** is a 503, which says nothing was done.
  * - **anything the backend refuses** becomes pt-BR copy through the store's
  *   existing `errorResponse`, which also carries `Retry-After` on a 429.
  *
@@ -52,6 +53,10 @@ export async function withAdminApi<T>(
     );
   }
 
+  if (access === "busy") {
+    return serviceBusy();
+  }
+
   const api = await customerApi();
 
   if (!api) {
@@ -72,6 +77,14 @@ export async function withAdminApi<T>(
 /** The 401 that makes the browser refresh the session and ask again. */
 export function sessionExpired(): NextResponse {
   return NextResponse.json({ error: "Sessão expirada." }, { status: 401 });
+}
+
+/** Nobody could say whether this account may do it, so nothing was done. */
+export function serviceBusy(): NextResponse {
+  return NextResponse.json(
+    { error: "O serviço está ocupado. Tente de novo em instantes." },
+    { status: 503 },
+  );
 }
 
 export function refusal(error: unknown, copy: StatusCopy): NextResponse {

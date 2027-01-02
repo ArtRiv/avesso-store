@@ -1,3 +1,5 @@
+> Arquivado. O plano atual é o `docs/plan.md` do commerce-core.
+
 # AVESSO Store & Commerce-Core — Audit & Multi-Session Roadmap
 
 Este documento centraliza o diagnóstico de arquitetura, qualidade de código, estratégia de testes e plano de evolução para os repositórios **avesso-store** (Next.js 16) e **commerce-core** (NestJS).

@@ -62,4 +62,4 @@ pnpm test:e2e
 
 - [Playbook de Onboarding do Lojista](docs/CLIENT_ONBOARDING_PLAYBOOK.md)
 - [Arquitetura do Storefront](docs/architecture.md)
-- [Roadmap de Desenvolvimento](ROADMAP.md)
+- [Plano do projeto](https://github.com/ArtRiv/commerce-core/blob/main/docs/plan.md)

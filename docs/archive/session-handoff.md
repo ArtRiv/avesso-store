@@ -1,3 +1,5 @@
+> Arquivado. O plano atual é o `docs/plan.md` do commerce-core.
+
 ## Status Atual do Projeto
 
 - **Sessões Concluídas:** 

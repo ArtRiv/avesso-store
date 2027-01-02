@@ -97,7 +97,7 @@ export function AccountMenu({
               re-asks on render and refuses on its own authority, so a stale
               yes costs a refusal screen and a stale no costs nothing but the
               shortcut. */}
-          {backOffice ? <Item href="/admin/produtos">Back office</Item> : null}
+          {backOffice ? <Item href="/admin">Back office</Item> : null}
 
           <DropdownMenu.Separator className="my-1 h-px bg-hairline" />
 

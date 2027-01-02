@@ -16,14 +16,16 @@ import {
   FilterNavigationProvider,
   FilterWaitBar,
 } from "@/components/filter-navigation";
+import type { SectionHref } from "@/lib/admin/sections";
 import { cn } from "@/lib/utils";
 
 /**
  * The chrome every panel screen sits in: a 64px bar and a 240px rail.
  *
  * Two groups, no dashboard. The canvas has no home for the panel and this does
- * not invent one — `/admin` redirects to Produtos, because a landing page with
- * nothing on it is worse than arriving somewhere useful.
+ * not invent one — `/admin` redirects to the first screen the account can open,
+ * because a landing page with nothing on it is worse than arriving somewhere
+ * useful.
  *
  * Relatórios was absent while the canvas's own note held: "the permissions
  * exist, the routes do not, and drawing those screens now would be the design
@@ -31,11 +33,8 @@ import { cn } from "@/lib/utils";
  * now, so the screen exists and the link is here. Clientes is still absent, for
  * exactly the reason that note gives.
  *
- * The link shows for anyone the panel let in, including an operator who holds
- * catalogue and orders but not `reports.read`. That is on purpose: the screen
- * says so plainly when the API refuses, and a hidden link has never been what
- * protected anything — every one of those four routes re-asks the backend.
- * Acesso is the exception, drawn only for `staff.manage`.
+ * The rail shows only the screens the account can open, so no link leads to a
+ * refusal. It protects nothing: every route re-asks the backend.
  *
  * Below `md` the rail becomes one row that scrolls sideways.
  */
@@ -60,17 +59,19 @@ const SECTIONS = [
       { href: "/admin/integracoes", label: "Integrações", Icon: IntegrationsIcon },
     ],
   },
-] as const;
-
-const STAFF_SECTION = {
-  label: "Equipe",
-  items: [{ href: "/admin/acesso", label: "Acesso", Icon: StaffIcon }],
-} as const;
+  {
+    label: "Equipe",
+    items: [{ href: "/admin/acesso", label: "Acesso", Icon: StaffIcon }],
+  },
+] satisfies {
+  label: string;
+  items: { href: SectionHref; label: string; Icon: typeof StaffIcon }[];
+}[];
 
 export function AdminShell({
   name,
   email,
-  managesStaff = false,
+  sections,
   children,
 }: {
   /**
@@ -78,9 +79,15 @@ export function AdminShell({
    */
   name?: string | null;
   email: string | null;
-  managesStaff?: boolean;
+  /** The screens this account can open. */
+  sections: readonly SectionHref[];
   children: React.ReactNode;
 }) {
+  const groups = SECTIONS.map((group) => ({
+    ...group,
+    items: group.items.filter((item) => sections.includes(item.href)),
+  })).filter((group) => group.items.length > 0);
+
   return (
     <div className="flex min-h-full flex-col bg-admin-bg">
       <header className="flex h-16 shrink-0 items-center justify-between border-b border-admin-hairline bg-paper px-4 md:px-8">
@@ -118,7 +125,7 @@ export function AdminShell({
           aria-label="Seções do painel"
           className="flex shrink-0 overflow-x-auto border-b border-admin-hairline bg-paper md:w-60 md:flex-col md:gap-8 md:border-r md:border-b-0 md:py-8"
         >
-          {[...SECTIONS, ...(managesStaff ? [STAFF_SECTION] : [])].map((section) => (
+          {groups.map((section) => (
             <div key={section.label} className="flex gap-1 md:flex-col">
               <h2 className="type-meta hidden px-6 pb-2 text-admin-dim md:block">
                 {section.label}

@@ -19,7 +19,7 @@ export default async function IntegrationsPage({
   searchParams: Promise<{ connected?: string; error?: string }>;
 }) {
   const { connected, error } = await searchParams;
-  const api = await requireAdminApi();
+  const api = await requireAdminApi("/admin/integracoes");
 
   let integrations: IntegrationItem[] = [];
 

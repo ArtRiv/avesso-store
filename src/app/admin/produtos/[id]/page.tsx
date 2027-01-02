@@ -23,7 +23,7 @@ export default async function ProductEditorPage({
   params,
 }: PageProps<"/admin/produtos/[id]">) {
   const { id } = await params;
-  const api = await requireAdminApi();
+  const api = await requireAdminApi("/admin/produtos");
 
   let product;
 

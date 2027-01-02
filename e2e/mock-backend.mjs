@@ -80,7 +80,10 @@ const unknownHostProduct = {
 // Gestão de acesso: as contas e o que a API recusa.
 const ROLE_PERMISSIONS = {
   customer: [],
-  operator: ['products.read', 'orders.read', 'orders.update_status', 'reports.read'],
+  operator: [
+    'products.read', 'orders.read', 'orders.update_status', 'customers.read',
+    'coupons.read', 'reports.read', 'integrations.read', 'integrations.manage',
+  ],
   admin: ['products.read', 'products.create', 'orders.read', 'staff.manage'],
 };
 
@@ -107,7 +110,28 @@ const seedStaff = () => [
   account('user-ana', 'ana@avesso.test', null, 'customer'),
 ];
 
+/** Gente o bastante para a lista passar da primeira página, sempre no fim dela. */
+const moreStaff = (count) =>
+  Array.from({ length: count }, (_, i) => {
+    const n = String(i + 1).padStart(2, '0');
+    return account(`user-z${n}`, `z${n}@avesso.test`, `Pessoa ${n}`, 'customer', ['orders.read']);
+  });
+
 let staff = seedStaff();
+
+const OPERATOR = account('user-admin', 'operador@avesso.test', 'Operadora AVESSO', 'operator');
+const CUSTOMER = account('user-cust', 'cliente@avesso.test', 'Marina Duarte', 'customer');
+
+/** Quem assina a requisição. O token carrega só o id, e as permissões são lidas na hora. */
+function caller(req) {
+  const id = (req.headers.authorization || '').replace('Bearer mock-token-', '');
+  return [...staff, OPERATOR, CUSTOMER].find((a) => a.id === id);
+}
+
+function may(req, permission) {
+  const account = caller(req);
+  return Boolean(account) && withPermissions(account).effectivePermissions.includes(permission);
+}
 
 function withPermissions(entry) {
   const rolePermissions = ROLE_PERMISSIONS[entry.role];
@@ -277,6 +301,9 @@ const server = http.createServer(async (req, res) => {
 
   // Produtos (listagem)
   if (path === '/products' && method === 'GET') {
+    if (parsedUrl.searchParams.has('status') && !may(req, 'products.read')) {
+      return sendJson(res, 403, { statusCode: 403, message: 'Forbidden', error: 'Forbidden' });
+    }
     return sendJson(res, 200, findProducts(parsedUrl.searchParams));
   }
 
@@ -311,76 +338,39 @@ const server = http.createServer(async (req, res) => {
   // Autenticação (Login)
   if (path === '/auth/login' && method === 'POST') {
     const body = await parseBody(req);
-    const email = body.email;
-    const isOwner = email === 'dona@avesso.test';
-    const isOp = isOwner || email === 'operador@avesso.test';
-    const role = isOp ? 'ADMIN' : 'CUSTOMER';
-    const name = isOp ? 'Operadora AVESSO' : 'Marina Duarte';
+    const who = [...staff, OPERATOR].find((a) => a.email === body.email) ?? CUSTOMER;
 
     return sendJson(res, 200, {
-      accessToken: `mock-token-${isOp ? 'admin' : 'cust'}${isOwner ? '-dona' : ''}`,
-      refreshToken: `mock-refresh-${isOp ? 'admin' : 'cust'}`,
-      user: {
-        id: `user-${isOp ? 'admin' : 'cust'}`,
-        email,
-        name,
-        role,
-      },
+      accessToken: `mock-token-${who.id}`,
+      refreshToken: `mock-refresh-${who.id}`,
     });
   }
 
   // Perfil do usuário atual
   if (path === '/auth/me' && method === 'GET') {
-    const authHeader = req.headers.authorization || '';
-    const isAdmin = authHeader.includes('admin');
+    const who = caller(req);
 
-    if (authHeader.includes('dona')) {
-      const me = withPermissions(staff.find((a) => a.id === 'user-dona'));
-      return sendJson(res, 200, {
-        id: me.id,
-        email: me.email,
-        name: me.name,
-        role: me.role,
-        permissions: me.effectivePermissions,
-        createdAt: me.createdAt,
-      });
-    }
+    if (!who) return sendJson(res, 401, { statusCode: 401, message: 'Unauthorized', error: 'Unauthorized' });
 
-    if (isAdmin) {
-      return sendJson(res, 200, {
-        id: 'user-admin',
-        email: 'operador@avesso.test',
-        name: 'Operadora AVESSO',
-        role: 'ADMIN',
-        permissions: [
-          'products.read',
-          'products.write',
-          'orders.read',
-          'orders.write',
-          'reports.read',
-          'categories.read',
-          'categories.write',
-        ],
-      });
-    }
-
+    const me = withPermissions(who);
     return sendJson(res, 200, {
-      id: 'user-cust',
-      email: 'cliente@avesso.test',
-      name: 'Marina Duarte',
-      role: 'CUSTOMER',
-      permissions: ['orders.read'],
+      id: me.id,
+      email: me.email,
+      name: me.name,
+      role: me.role,
+      permissions: me.effectivePermissions,
+      createdAt: me.createdAt,
     });
   }
 
   // Gestão de acesso
   if (path === '/__reset-staff' && method === 'POST') {
-    staff = seedStaff();
+    staff = [...seedStaff(), ...moreStaff(Number(parsedUrl.searchParams.get('more') ?? 0))];
     return sendJson(res, 200, {});
   }
 
   if (path === '/staff' || path.startsWith('/staff/')) {
-    if (!(req.headers.authorization || '').includes('dona')) {
+    if (!may(req, 'staff.manage')) {
       return sendJson(res, 403, { message: 'Forbidden' });
     }
 
@@ -388,14 +378,22 @@ const server = http.createServer(async (req, res) => {
       const email = parsedUrl.searchParams.get('email');
       const items = staff
         .filter((a) => (email ? a.email === email : a.role !== 'customer' || a.directPermissions.length > 0))
+        .sort((a, b) => a.email.localeCompare(b.email))
         .map(withPermissions);
-      return sendJson(res, 200, { items, total: items.length, page: 1, perPage: 20 });
+      const page = Number(parsedUrl.searchParams.get('page') ?? 1);
+      const perPage = Number(parsedUrl.searchParams.get('perPage') ?? 20);
+      return sendJson(res, 200, {
+        items: items.slice((page - 1) * perPage, page * perPage),
+        total: items.length,
+        page,
+        perPage,
+      });
     }
 
     const [, , userId, kind, key] = path.split('/');
     const target = staff.find((a) => a.id === userId);
     const body = await parseBody(req);
-    const self = userId === 'user-dona';
+    const self = userId === caller(req).id;
 
     if (!target) return sendJson(res, 404, { message: 'No account with that id' });
     if (userId === 'user-revogado') return sendJson(res, 403, { message: 'Forbidden' });
@@ -411,6 +409,9 @@ const server = http.createServer(async (req, res) => {
         grantedById: 'user-dona',
       });
     } else if (method === 'DELETE') {
+      if (!target.directPermissions.some((g) => g.permission === key)) {
+        return sendJson(res, 404, { message: 'No direct grant' });
+      }
       if (self && key === 'staff.manage') {
         return sendJson(res, 409, { message: 'Nobody would hold staff.manage' });
       }

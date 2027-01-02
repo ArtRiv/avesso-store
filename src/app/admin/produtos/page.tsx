@@ -69,7 +69,7 @@ export default async function ProductsPage({
   const categoria = typeof params.categoria === "string" ? params.categoria : "all";
   const page = Math.max(1, Number(params.page) || 1);
 
-  const api = await requireAdminApi();
+  const api = await requireAdminApi("/admin/produtos");
   const [dataResult, categoriesResult] = await Promise.all([
     api.GET("/products", {
       params: {

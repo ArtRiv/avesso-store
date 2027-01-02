@@ -40,12 +40,12 @@ export function SignedOut() {
       title="Entre para abrir o painel"
       action={
         <Button asChild size="admin" className="self-start">
-          <Link href="/entrar?next=/admin/produtos">Entrar</Link>
+          <Link href="/entrar?next=/admin">Entrar</Link>
         </Button>
       }
     >
       A sessão expirou ou nunca começou. O painel abre com a mesma conta da
-      loja, desde que ela tenha permissão de catálogo.
+      loja, desde que ela tenha acesso a ele.
     </Refusal>
   );
 }

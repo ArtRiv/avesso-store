@@ -209,3 +209,37 @@ describe("what the removal dialog says", () => {
     expect(screen.getByRole("dialog")).not.toHaveTextContent(unsaid);
   });
 });
+
+describe("somebody who leaves the team", () => {
+  it("leaves the message behind when the card goes, and the focus on it", async () => {
+    const user = userEvent.setup();
+    const bia = account("bia", { direct: ["orders.read"] });
+    const { rerender } = render(
+      <StaffView
+        accounts={[account("ana", { direct: ["orders.read"] }), bia]}
+        selfId="me"
+      />,
+    );
+
+    apiFetch.mockResolvedValueOnce(Response.json(account("ana")));
+    await user.click(
+      card("ana").getByRole("button", { name: "Remover Ver pedidos" }),
+    );
+    await user.click(screen.getByRole("button", { name: "Remover permissão" }));
+    await card("ana").findByText("Permissão removida.");
+
+    // What the refresh brings: the listing only holds who has some access.
+    rerender(<StaffView accounts={[bia]} selfId="me" />);
+
+    const message = screen.getByText(
+      "Permissão removida. ana não abre mais o painel e saiu da lista.",
+    );
+    expect(message).toHaveFocus();
+    expect(screen.queryByRole("article", { name: "ana" })).toBeNull();
+
+    // Until something else is done.
+    apiFetch.mockResolvedValueOnce(Response.json({ items: [] }));
+    await search("ana@loja.test");
+    expect(message).not.toBeInTheDocument();
+  });
+});

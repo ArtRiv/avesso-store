@@ -73,6 +73,20 @@ export function StaffView({
   const [found, setFound] = useState<StaffAccount[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [lastChange, setLastChange] = useState<{
+    account: StaffAccount;
+    done: string;
+  } | null>(null);
+
+  // The listing only holds who has some access, so the last permission takes
+  // the card away, and the message in it.
+  const gone =
+    lastChange &&
+    !found &&
+    lastChange.account.effectivePermissions.length === 0 &&
+    !accounts.some(({ id }) => id === lastChange.account.id)
+      ? lastChange
+      : null;
 
   /** One account, read again or just answered, in place of the one on screen. */
   function replace(fresh: StaffAccount | undefined) {
@@ -102,6 +116,7 @@ export function StaffView({
 
     setBusy(true);
     setError(null);
+    setLastChange(null);
 
     const answer = await ask<{ items: StaffAccount[] }>(
       lookup(email.trim()),
@@ -151,6 +166,7 @@ export function StaffView({
               onClick={() => {
                 setFound(null);
                 setEmail("");
+                setLastChange(null);
               }}
             >
               Voltar à equipe
@@ -170,13 +186,26 @@ export function StaffView({
         </p>
       ) : null}
 
+      {gone ? (
+        <p
+          ref={takeFocus}
+          role="status"
+          tabIndex={-1}
+          className="text-small text-moss outline-none"
+        >
+          {gone.done} {gone.account.name ?? gone.account.email} não abre mais o
+          painel e saiu da lista.
+        </p>
+      ) : null}
+
       {(found ?? accounts).map((account) => (
         <AccountCard
           key={account.id}
           account={account}
           isSelf={account.id === selfId}
-          onChanged={(changed) => {
+          onChanged={(changed, done) => {
             replace(changed);
+            setLastChange({ account: changed, done });
             router.refresh();
           }}
           onRefused={() => {
@@ -192,6 +221,9 @@ export function StaffView({
 // the component, so React calls it when the message appears and not per render.
 const reveal = (node: HTMLElement | null) =>
   node?.scrollIntoView?.({ block: "nearest" });
+
+/** For the message that replaces a card, which had the focus. */
+const takeFocus = (node: HTMLElement | null) => node?.focus();
 
 function Problem({ children }: { children: React.ReactNode }) {
   return (
@@ -216,7 +248,7 @@ function AccountCard({
 }: {
   account: StaffAccount;
   isSelf: boolean;
-  onChanged: (account: StaffAccount) => void;
+  onChanged: (account: StaffAccount, done: string) => void;
   onRefused: () => void;
 }) {
   const ids = useId();
@@ -256,7 +288,7 @@ function AccountCard({
       setPermission("");
       // What was clicked may be leaving the card: keep the focus on the card.
       opener.current = null;
-      onChanged(answer.data);
+      onChanged(answer.data, done);
     }
 
     setRole(null);

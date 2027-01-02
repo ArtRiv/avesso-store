@@ -65,6 +65,9 @@ export function CheckoutView({
 
   const [placing, setPlacing] = useState(false);
   const [placeError, setPlaceError] = useState<string | null>(null);
+  // Set when the API may have made the order without saying so, and never
+  // cleared: from then on this screen only points at the customer's orders.
+  const [orderMayExist, setOrderMayExist] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<"PIX" | "CREDIT_CARD">(
     "PIX",
   );
@@ -202,6 +205,15 @@ export function CheckoutView({
 
     const fresh = (await response.json()) as Cart;
     const guilty = fresh.items.filter(unfulfillable);
+
+    // Nothing was out of stock and the sacola is gone all the same. Placing an
+    // order is what consumes it.
+    if (fresh.items.length === 0) {
+      setOrderMayExist(true);
+
+      return;
+    }
+
     const previousOption = selected;
 
     let latest = fresh;
@@ -305,6 +317,13 @@ export function CheckoutView({
 
       if (response.status === 409) {
         await reconcile(shownTotalCents);
+
+        return;
+      }
+
+      // The time ran out, which does not say the order was not made.
+      if (response.status === 504) {
+        setOrderMayExist(true);
 
         return;
       }
@@ -490,21 +509,27 @@ export function CheckoutView({
             />
           </div>
 
-          <CheckoutButton
-            conflict={conflict}
-            emptied={emptied}
-            itemCount={cart.itemCount}
-            option={selected}
-            disabled={!selected || !addressComplete || placing}
-            placing={placing}
-            onClick={() => void placeOrder()}
-          />
+          {orderMayExist ? (
+            <OrderMayExist />
+          ) : (
+            <>
+            <CheckoutButton
+              conflict={conflict}
+              emptied={emptied}
+              itemCount={cart.itemCount}
+              option={selected}
+              disabled={!selected || !addressComplete || placing}
+              placing={placing}
+              onClick={() => void placeOrder()}
+            />
 
-          {!emptied && !addressComplete ? (
-            <p className="text-small text-muted">
-              Informe o endereço de entrega para finalizar.
-            </p>
-          ) : null}
+            {!emptied && !addressComplete ? (
+              <p className="text-small text-muted">
+                Informe o endereço de entrega para finalizar.
+              </p>
+            ) : null}
+            </>
+          )}
 
           {placeError ? (
             <p role="alert" className="text-small text-clay">
@@ -524,6 +549,21 @@ export function CheckoutView({
         option={selected}
         previousTotalCents={previousTotalCents}
       />
+    </div>
+  );
+}
+
+/** Stands where the finish button was when the order may already be there. */
+function OrderMayExist() {
+  return (
+    <div role="alert" className="flex flex-col items-start gap-4">
+      <p className="text-body">
+        O pedido pode ter sido criado. Confira em Meus pedidos antes de tentar
+        de novo.
+      </p>
+      <Button asChild>
+        <Link href="/minha-conta/pedidos">Ver meus pedidos</Link>
+      </Button>
     </div>
   );
 }

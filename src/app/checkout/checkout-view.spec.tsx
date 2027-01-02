@@ -460,5 +460,59 @@ describe("CheckoutView", () => {
       expect(pushMock).toHaveBeenCalledWith("/pedido/order-pix-456");
     });
   });
-});
 
+  /** Fills the form and presses the finish button, with the API answering as given. */
+  async function placeOrderAgainst(orderStatus: number, cartAfter: Cart) {
+    const user = userEvent.setup();
+    const reply = (status: number, body: unknown) =>
+      Promise.resolve(new Response(JSON.stringify(body), { status }));
+
+    global.fetch = vi.fn().mockImplementation((url: string) => {
+      if (url.includes("/api/shipping/cep/")) {
+        return reply(200, { street: "Avenida Paulista", city: "São Paulo", state: "SP" });
+      }
+      if (url.includes("/api/shipping/quote")) return reply(200, mockQuoteResponse);
+      if (url === "/api/orders") return reply(orderStatus, { error: "x" });
+
+      return reply(200, cartAfter);
+    });
+
+    render(<CheckoutView initialCart={mockCart} />);
+    await user.type(screen.getByLabelText(/cep/i), "01310200");
+    await waitFor(() => {
+      expect(screen.getByLabelText(/endereço/i)).toHaveValue("Avenida Paulista");
+    });
+    await user.type(screen.getByLabelText(/número/i), "1000");
+    await user.click(
+      await screen.findByRole("button", { name: /finalizar pedido/i }),
+    );
+  }
+
+  it.each([
+    ["a 504", 504, mockCart],
+    [
+      "a 409 that finds the sacola empty with no line to blame",
+      409,
+      { items: [], itemsSubtotalCents: 0, itemCount: 0 },
+    ],
+  ])(
+    "after %s, sends the customer to their orders instead of offering to finish again",
+    async (_, status, cartAfter) => {
+      await placeOrderAgainst(status, cartAfter);
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "O pedido pode ter sido criado",
+      );
+      expect(
+        screen.getByRole("link", { name: "Ver meus pedidos" }),
+      ).toHaveAttribute("href", "/minha-conta/pedidos");
+      expect(
+        screen.queryByRole("button", { name: /finalizar/i }),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole("link", { name: "Ver o catálogo" }),
+      ).not.toBeInTheDocument();
+      expect(refreshMock).not.toHaveBeenCalled();
+    },
+  );
+});

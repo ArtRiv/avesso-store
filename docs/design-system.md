@@ -190,6 +190,10 @@ opções de frete como radios de fio. Pagamento: bloco da Stripe com nota
 "Os dados do cartão são digitados no campo da Stripe. A AVESSO não recebe
 nem armazena o número." Revisão: itens compactos + totais. CTA:
 `Finalizar pedido — R$ 522,30`.
+Quando o pedido pode ter sido criado sem que a resposta chegasse (504, ou 409
+com a sacola já vazia e nenhuma peça em falta), o CTA dá lugar a "O pedido pode
+ter sido criado. Confira em Meus pedidos antes de tentar de novo." e ao botão
+`Ver meus pedidos`.
 
 **08 — Pedido recebido**: as duas variantes ficam lado a lado no canvas.
 *Aguardando*: `Pedido #A3F2-91C4` em meta, h1 `Recebemos seu pedido`,

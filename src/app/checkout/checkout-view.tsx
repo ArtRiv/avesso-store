@@ -11,12 +11,14 @@ import {
   SessionEndedError,
 } from "@/lib/api/browser";
 import { Badge } from "@/components/badge";
+import { PaymentChoice, usePaymentChoice } from "@/components/payment-choice";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ProductImage } from "@/components/product-image";
 import { cn } from "@/lib/utils";
 import { formatBRL, formatEta, formatPostalCode } from "@/lib/format";
+import type { PaymentMethods } from "@/lib/payment";
 import type { ProductPhotos } from "@/lib/product-photos";
 import type { components } from "@/lib/api/schema";
 
@@ -50,9 +52,12 @@ const CEP_LENGTH = 9;
 export function CheckoutView({
   initialCart,
   photos = {},
+  paymentMethods,
 }: {
   initialCart: Cart;
   photos?: ProductPhotos;
+  /** Null when they could not be read. */
+  paymentMethods: PaymentMethods | null;
 }) {
   const router = useRouter();
   const numberInputRef = useRef<HTMLInputElement>(null);
@@ -73,10 +78,7 @@ export function CheckoutView({
   // Set when the API may have made the order without saying so, and never
   // cleared: from then on this screen only points at the customer's orders.
   const [orderMayExist, setOrderMayExist] = useState(false);
-  const [paymentMethod, setPaymentMethod] = useState<"PIX" | "CREDIT_CARD">(
-    "PIX",
-  );
-
+  const payment = usePaymentChoice(paymentMethods);
 
   const [removed, setRemoved] = useState<CartItem[]>([]);
   const [previousTotalCents, setPreviousTotalCents] = useState<number | null>(
@@ -279,7 +281,9 @@ export function CheckoutView({
   }
 
   async function placeOrder(): Promise<void> {
-    if (!selected) {
+    const paymentFields = payment.read();
+
+    if (!selected || !paymentFields) {
       return;
     }
 
@@ -315,10 +319,9 @@ export function CheckoutView({
           // server re-quotes and charges its own; this one is only compared,
           // to catch a quote that went stale while the form was open.
           quotedShippingCents: selected.priceCents,
-          paymentMethod,
+          ...paymentFields,
         }),
       });
-
 
       if (response.status === 409) {
         await reconcile(shownTotalCents);
@@ -334,6 +337,10 @@ export function CheckoutView({
       ) {
         setOrderMayExist(true);
 
+        return;
+      }
+
+      if (await payment.refused(response, paymentFields.paymentMethod)) {
         return;
       }
 
@@ -382,8 +389,8 @@ export function CheckoutView({
   }
 
   return (
-    <div className="grid grid-cols-[8fr_4fr] items-start gap-16 px-24 py-16">
-      <div className="flex flex-col gap-12">
+    <div className="grid items-start gap-12 px-6 py-10 md:px-12 lg:grid-cols-[8fr_4fr] lg:gap-16 lg:px-24 lg:py-16">
+      <div className="flex min-w-0 flex-col gap-12">
         <h1 className="text-h1">Finalizar pedido</h1>
 
         <Section number="01" title="Entrega">
@@ -478,12 +485,8 @@ export function CheckoutView({
         </Section>
 
         <Section number="02" title="Pagamento">
-          <PaymentMethodSelector
-            selected={paymentMethod}
-            onSelect={setPaymentMethod}
-          />
+          <PaymentChoice choice={payment} />
         </Section>
-
 
         <Section number="03" title="Revisão">
           <div className="border-t border-hairline">
@@ -528,7 +531,9 @@ export function CheckoutView({
               emptied={emptied}
               itemCount={cart.itemCount}
               option={selected}
-              disabled={!selected || !addressComplete || placing}
+              disabled={
+                !selected || !addressComplete || !payment.method || placing
+              }
               placing={placing}
               onClick={() => void placeOrder()}
             />
@@ -536,6 +541,12 @@ export function CheckoutView({
             {!emptied && !addressComplete ? (
               <p className="text-small text-muted">
                 Informe o endereço de entrega para finalizar.
+              </p>
+            ) : !emptied && !payment.method ? (
+              <p className="text-small text-muted">
+                {payment.offered?.methods.length
+                  ? "Escolha a forma de pagamento para finalizar."
+                  : "Sem uma forma de pagamento, não dá para finalizar agora."}
               </p>
             ) : null}
             </>
@@ -762,95 +773,6 @@ function FreightRow({
   );
 }
 
-/**
- * Seletor nativo do método de pagamento: PIX (Asaas) ou Cartão de Crédito (Mercado Pago).
- */
-function PaymentMethodSelector({
-  selected,
-  onSelect,
-}: {
-  selected: "PIX" | "CREDIT_CARD";
-  onSelect: (method: "PIX" | "CREDIT_CARD") => void;
-}) {
-  return (
-    <div className="flex flex-col gap-4">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <button
-          type="button"
-          onClick={() => onSelect("PIX")}
-          className={cn(
-            "flex flex-col gap-2 border p-5 text-left transition-colors cursor-pointer",
-            selected === "PIX"
-              ? "border-black bg-paper"
-              : "border-hairline bg-transparent hover:border-black/40",
-          )}
-          aria-pressed={selected === "PIX"}
-        >
-          <div className="flex items-center justify-between">
-            <span className="font-mono text-[14px] uppercase tracking-wider font-semibold">
-              PIX
-            </span>
-            {selected === "PIX" && (
-              <span className="h-2 w-2 rounded-full bg-black" />
-            )}
-          </div>
-          <span className="type-meta text-muted">Aprovação imediata</span>
-          <p className="text-small text-muted">
-            Código Copia e Cola e QR Code dinâmico gerados na hora para pagamento no app do seu banco.
-          </p>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onSelect("CREDIT_CARD")}
-          className={cn(
-            "flex flex-col gap-2 border p-5 text-left transition-colors cursor-pointer",
-            selected === "CREDIT_CARD"
-              ? "border-black bg-paper"
-              : "border-hairline bg-transparent hover:border-black/40",
-          )}
-          aria-pressed={selected === "CREDIT_CARD"}
-        >
-          <div className="flex items-center justify-between">
-            <span className="font-mono text-[14px] uppercase tracking-wider font-semibold">
-              Cartão de Crédito
-            </span>
-            {selected === "CREDIT_CARD" && (
-              <span className="h-2 w-2 rounded-full bg-black" />
-            )}
-          </div>
-          <span className="type-meta text-muted">Até 12x parcelado</span>
-          <p className="text-small text-muted">
-            Ambiente seguro do Mercado Pago com proteção antifraude e parcelamento transparente.
-          </p>
-        </button>
-      </div>
-
-      {selected === "PIX" ? (
-        <div className="border border-hairline bg-paper/50 p-4 text-small text-muted">
-          <p>
-            O QR Code dinâmico será gerado logo após a confirmação. O pagamento é confirmado automaticamente em segundos.
-          </p>
-        </div>
-      ) : (
-        <div className="flex flex-col gap-2 border border-hairline bg-paper/50 p-4 text-small text-muted">
-          <p>
-            Ao finalizar, você segue para o checkout seguro do Mercado Pago para digitar o cartão e escolher as parcelas.
-          </p>
-          <div className="type-meta flex gap-3 text-muted pt-1">
-            <span>Visa</span>
-            <span>Mastercard</span>
-            <span>Elo</span>
-            <span>Hipercard</span>
-            <span>Amex</span>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-
 /** Linha de revisão do item: nome, tamanho, quantidade e subtotal da linha. */
 function CompactRow({ item }: { item: CartItem }) {
   return (
@@ -1038,7 +960,7 @@ function OrderSummary({
   previousTotalCents: number | null;
 }) {
   return (
-    <aside className="sticky top-24 flex flex-col border border-hairline bg-paper">
+    <aside className="flex min-w-0 flex-col border border-hairline bg-paper lg:sticky lg:top-24">
       {conflict ? (
         <div className="flex flex-col gap-2 border-b border-clay p-6">
           <p className="type-meta text-clay">Sacola atualizada</p>

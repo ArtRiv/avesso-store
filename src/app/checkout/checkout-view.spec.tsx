@@ -3,6 +3,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { CheckoutView } from "./checkout-view";
 import type { components } from "@/lib/api/schema";
+import type { PaymentMethods } from "@/lib/payment";
 
 type Cart = components["schemas"]["CartResponse"];
 
@@ -41,6 +42,11 @@ const mockCart: Cart = {
   itemCount: 2,
 };
 
+const mockMethods: PaymentMethods = {
+  methods: ["PIX", "CREDIT_CARD"],
+  requiresBuyerDocument: [],
+};
+
 const mockQuoteResponse = {
   itemsSubtotalCents: 20000,
   options: [
@@ -73,7 +79,7 @@ describe("CheckoutView", () => {
   });
 
   it("renders address form, checkout sections, and initial disabled submit button", () => {
-    render(<CheckoutView initialCart={mockCart} />);
+    render(<CheckoutView initialCart={mockCart} paymentMethods={mockMethods} />);
 
     expect(screen.getByRole("heading", { name: "Finalizar pedido" })).toBeInTheDocument();
     expect(screen.getByLabelText(/cep/i)).toBeInTheDocument();
@@ -125,7 +131,7 @@ describe("CheckoutView", () => {
       } as Response);
     });
 
-    render(<CheckoutView initialCart={mockCart} />);
+    render(<CheckoutView initialCart={mockCart} paymentMethods={mockMethods} />);
 
     const cepInput = screen.getByLabelText(/cep/i);
     await user.type(cepInput, "01310200");
@@ -179,7 +185,7 @@ describe("CheckoutView", () => {
       } as Response);
     });
 
-    render(<CheckoutView initialCart={mockCart} />);
+    render(<CheckoutView initialCart={mockCart} paymentMethods={mockMethods} />);
 
     await user.type(screen.getByLabelText(/cep/i), "01310200");
 
@@ -253,7 +259,7 @@ describe("CheckoutView", () => {
       } as Response);
     });
 
-    render(<CheckoutView initialCart={mockCart} />);
+    render(<CheckoutView initialCart={mockCart} paymentMethods={mockMethods} />);
 
     await user.type(screen.getByLabelText(/cep/i), "01310200");
     await waitFor(() => {
@@ -347,7 +353,7 @@ describe("CheckoutView", () => {
       } as Response);
     });
 
-    render(<CheckoutView initialCart={mockCart} />);
+    render(<CheckoutView initialCart={mockCart} paymentMethods={mockMethods} />);
 
     await user.type(screen.getByLabelText(/cep/i), "01310200");
     await waitFor(() => {
@@ -369,7 +375,7 @@ describe("CheckoutView", () => {
   it("renders PIX and Credit Card payment methods and allows selection", async () => {
     const user = userEvent.setup();
 
-    render(<CheckoutView initialCart={mockCart} />);
+    render(<CheckoutView initialCart={mockCart} paymentMethods={mockMethods} />);
 
     const pixButton = screen.getByRole("button", { name: /pix/i });
     const cardButton = screen.getByRole("button", { name: /cartão de crédito/i });
@@ -442,7 +448,7 @@ describe("CheckoutView", () => {
       } as Response);
     });
 
-    render(<CheckoutView initialCart={mockCart} />);
+    render(<CheckoutView initialCart={mockCart} paymentMethods={mockMethods} />);
 
     await user.type(screen.getByLabelText(/cep/i), "01310200");
     await waitFor(() => {
@@ -458,6 +464,164 @@ describe("CheckoutView", () => {
 
     await waitFor(() => {
       expect(pushMock).toHaveBeenCalledWith("/pedido/order-pix-456");
+    });
+  });
+
+  describe("the payment methods", () => {
+    const CPF = "529.982.247-25";
+    const withDocument: PaymentMethods = {
+      methods: ["PIX", "CREDIT_CARD"],
+      requiresBuyerDocument: ["PIX"],
+    };
+    const finish = () => screen.getByRole("button", { name: /finalizar pedido/i });
+
+    /** Up to a form that only the payment can still hold back. */
+    async function fillCheckout(
+      paymentMethods: PaymentMethods | null,
+      answers: { order?: Response; methods?: Response } = {},
+    ) {
+      const user = userEvent.setup();
+      const fetchMock = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>();
+      fetchMock.mockImplementation(async (url) => {
+        if (url.includes("/api/shipping/cep/")) {
+          return Response.json({ street: "Avenida Paulista", city: "São Paulo", state: "SP" });
+        }
+        if (url.includes("/api/shipping/quote")) return Response.json(mockQuoteResponse);
+        if (url === "/api/payments/methods") return answers.methods ?? Response.json(mockMethods);
+
+        return answers.order ?? Response.json({ id: "o1", payment: null });
+      });
+      global.fetch = fetchMock as typeof fetch;
+
+      render(<CheckoutView initialCart={mockCart} paymentMethods={paymentMethods} />);
+      await user.type(screen.getByLabelText(/cep/i), "01310200");
+      await waitFor(() => {
+        expect(screen.getByLabelText(/endereço/i)).toHaveValue("Avenida Paulista");
+      });
+      await user.type(screen.getByLabelText(/número/i), "1000");
+
+      const placed = () =>
+        fetchMock.mock.calls
+          .filter(([url]) => url === "/api/orders")
+          .map(([, init]) => JSON.parse(String(init?.body)) as Record<string, unknown>);
+
+      return { user, placed };
+    }
+
+    it("offers only what the API lists, with the first one chosen", () => {
+      render(
+        <CheckoutView
+          initialCart={mockCart}
+          paymentMethods={{ methods: ["CREDIT_CARD", "STRIPE"], requiresBuyerDocument: [] }}
+        />,
+      );
+
+      expect(screen.queryByRole("button", { name: /pix/i })).toBeNull();
+      expect(screen.getByRole("button", { name: /cartão/i })).toHaveAttribute("aria-pressed", "true");
+      expect(screen.getByRole("button", { name: /stripe/i })).toHaveAttribute("aria-pressed", "false");
+    });
+
+    it("asks for the document, masks it and sends it bare", async () => {
+      const { user, placed } = await fillCheckout(withDocument);
+      const field = screen.getByLabelText("CPF ou CNPJ");
+
+      await user.click(finish());
+      expect(placed()).toHaveLength(0);
+      expect(field).toHaveFocus();
+      expect(field).toBeInvalid();
+
+      await user.type(field, "52998224724");
+      await user.click(finish());
+      expect(placed()).toHaveLength(0);
+      expect(screen.getByRole("alert")).toHaveTextContent(/não é válido/);
+
+      await user.type(field, "{Backspace}5");
+      expect(field).toHaveValue(CPF);
+      await user.click(finish());
+      await waitFor(() => {
+        expect(placed()).toEqual([
+          expect.objectContaining({ paymentMethod: "PIX", buyerDocument: "52998224725" }),
+        ]);
+      });
+    });
+
+    it("keeps the caret in place when the document is corrected in the middle", async () => {
+      const { user } = await fillCheckout(withDocument);
+      const field = screen.getByLabelText<HTMLInputElement>("CPF ou CNPJ");
+
+      await user.type(field, "52998224725");
+      await user.type(field, "{Backspace}1", {
+        initialSelectionStart: 2,
+        initialSelectionEnd: 2,
+      });
+
+      expect(field).toHaveValue("519.982.247-25");
+      expect(field.selectionStart).toBe(2);
+    });
+
+    it("neither asks for nor sends a document the method does not need", async () => {
+      const { user, placed } = await fillCheckout(withDocument);
+
+      await user.type(screen.getByLabelText("CPF ou CNPJ"), CPF);
+      await user.click(screen.getByRole("button", { name: /cartão/i }));
+      expect(screen.queryByLabelText("CPF ou CNPJ")).toBeNull();
+
+      await user.click(finish());
+      await waitFor(() => {
+        expect(placed()).toHaveLength(1);
+      });
+      expect(placed()[0]).not.toHaveProperty("buyerDocument");
+    });
+
+    it("shows and focuses the field when the API asks for the document", async () => {
+      const { user } = await fillCheckout(mockMethods, {
+        order: Response.json(
+          { error: "Informe o CPF ou CNPJ.", code: "BUYER_DOCUMENT_REQUIRED" },
+          { status: 400 },
+        ),
+      });
+
+      expect(screen.queryByLabelText("CPF ou CNPJ")).toBeNull();
+      await user.click(finish());
+
+      expect(await screen.findByLabelText("CPF ou CNPJ")).toHaveFocus();
+      expect(screen.getByRole("alert")).toHaveTextContent("Informe o CPF ou CNPJ.");
+    });
+
+    it("reloads the methods and asks for another when one is gone", async () => {
+      const { user } = await fillCheckout(mockMethods, {
+        order: Response.json(
+          { error: "Escolha outra.", code: "PAYMENT_METHOD_UNAVAILABLE" },
+          { status: 503 },
+        ),
+        methods: Response.json({ methods: ["CREDIT_CARD"], requiresBuyerDocument: [] }),
+      });
+
+      await user.click(finish());
+
+      expect(await screen.findByRole("alert")).toHaveTextContent("Escolha outra.");
+      expect(screen.queryByRole("button", { name: /pix/i })).toBeNull();
+      expect(screen.getByRole("button", { name: /cartão/i })).toHaveAttribute("aria-pressed", "false");
+      expect(finish()).toBeDisabled();
+
+      await user.click(screen.getByRole("button", { name: /cartão/i }));
+      expect(screen.queryByRole("alert")).toBeNull();
+      expect(finish()).toBeEnabled();
+    });
+
+    it.each([
+      ["none is available", { methods: [], requiresBuyerDocument: [] }, /nenhuma forma de pagamento/i],
+      ["they cannot be read", null, /não conseguimos carregar as formas de pagamento/i],
+    ])("holds the order back while %s, and tries again", async (_, methods, copy) => {
+      const { user } = await fillCheckout(methods);
+
+      expect(screen.getByText(copy)).toBeInTheDocument();
+      expect(finish()).toBeDisabled();
+
+      await user.click(screen.getByRole("button", { name: "Tentar de novo" }));
+
+      expect(await screen.findByRole("button", { name: /pix/i })).toHaveAttribute("aria-pressed", "true");
+      expect(finish()).toBeEnabled();
     });
   });
 
@@ -488,7 +652,7 @@ describe("CheckoutView", () => {
       return reply(200, cartAfter);
     });
 
-    render(<CheckoutView initialCart={mockCart} />);
+    render(<CheckoutView initialCart={mockCart} paymentMethods={mockMethods} />);
     await user.type(screen.getByLabelText(/cep/i), "01310200");
     await waitFor(() => {
       expect(screen.getByLabelText(/endereço/i)).toHaveValue("Avenida Paulista");

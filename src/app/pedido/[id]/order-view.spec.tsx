@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { OrderView } from "./order-view";
 import type { components } from "@/lib/api/schema";
+import type { PaymentMethods } from "@/lib/payment";
 
 type Order = components["schemas"]["OrderResponse"];
 
@@ -55,6 +56,80 @@ const mockPixOrder: Order = {
   pixQrCode: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
 };
 
+const methods: PaymentMethods = {
+  methods: ["PIX", "CREDIT_CARD"],
+  requiresBuyerDocument: ["PIX"],
+};
+
+describe("paying an order again", () => {
+  const unpaid: Order = {
+    ...mockPixOrder,
+    paymentMethod: "CREDIT_CARD",
+    pixPayload: null,
+    pixQrCode: null,
+  };
+  const pay = () => screen.getByRole("button", { name: "Pagar pedido" });
+
+  function answerWith(...answers: Response[]) {
+    const fetchMock = vi.fn();
+    answers.forEach((answer) => fetchMock.mockResolvedValueOnce(answer));
+    global.fetch = fetchMock as unknown as typeof fetch;
+
+    return fetchMock;
+  }
+
+  it("starts on the method of the order and can change to PIX", async () => {
+    const user = userEvent.setup();
+    const fetchMock = answerWith(
+      Response.json({ ...mockPixOrder, payment: { mode: "hosted", url: null } }),
+    );
+
+    render(<OrderView initialOrder={unpaid} cancelledAtProvider={false} paymentMethods={methods} />);
+    expect(screen.getByRole("button", { name: /cartão/i })).toHaveAttribute("aria-pressed", "true");
+
+    await user.click(screen.getByRole("button", { name: /pix/i }));
+    await user.click(pay());
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("CPF ou CNPJ")).toHaveFocus();
+
+    await user.type(screen.getByLabelText("CPF ou CNPJ"), "12abc34501de35");
+    await user.click(pay());
+
+    expect(await screen.findByText("Pagamento via PIX")).toBeInTheDocument();
+    expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toEqual({
+      paymentMethod: "PIX",
+      buyerDocument: "12ABC34501DE35",
+    });
+  });
+
+  it("asks for another method when the chosen one is gone", async () => {
+    const user = userEvent.setup();
+    answerWith(
+      Response.json(
+        { error: "Escolha outra.", code: "PAYMENT_METHOD_UNAVAILABLE" },
+        { status: 503 },
+      ),
+      Response.json({ methods: ["PIX"], requiresBuyerDocument: ["PIX"] }),
+    );
+
+    render(<OrderView initialOrder={unpaid} cancelledAtProvider={false} paymentMethods={methods} />);
+    await user.click(pay());
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Escolha outra.");
+    await waitFor(() => {
+      expect(screen.queryByRole("button", { name: /cartão/i })).toBeNull();
+    });
+    expect(pay()).toBeDisabled();
+  });
+
+  it("says so when no method can be read", () => {
+    render(<OrderView initialOrder={unpaid} cancelledAtProvider={false} paymentMethods={null} />);
+
+    expect(screen.getByText(/não conseguimos carregar as formas/i)).toBeInTheDocument();
+    expect(pay()).toBeDisabled();
+  });
+});
+
 describe("OrderView with PIX payment", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -65,7 +140,7 @@ describe("OrderView with PIX payment", () => {
   });
 
   it("renders PIX payment block with QR code, Copia e Cola code, and instructions", () => {
-    render(<OrderView initialOrder={mockPixOrder} cancelledAtProvider={false} />);
+    render(<OrderView initialOrder={mockPixOrder} cancelledAtProvider={false} paymentMethods={methods} />);
 
     expect(screen.getByText("Pagamento via PIX")).toBeInTheDocument();
     expect(screen.getAllByText("Aguardando pagamento")).toHaveLength(2);
@@ -91,7 +166,7 @@ describe("OrderView with PIX payment", () => {
       writable: true,
     });
 
-    render(<OrderView initialOrder={mockPixOrder} cancelledAtProvider={false} />);
+    render(<OrderView initialOrder={mockPixOrder} cancelledAtProvider={false} paymentMethods={methods} />);
 
     const copyButton = screen.getByRole("button", { name: "Copiar código PIX" });
     await user.click(copyButton);
@@ -109,7 +184,7 @@ describe("OrderView with PIX payment", () => {
       paidAt: new Date().toISOString(),
     };
 
-    render(<OrderView initialOrder={paidOrder} cancelledAtProvider={false} />);
+    render(<OrderView initialOrder={paidOrder} cancelledAtProvider={false} paymentMethods={methods} />);
 
     expect(screen.getAllByText("Pago")).toHaveLength(2);
     expect(screen.queryByText("Pagamento via PIX")).not.toBeInTheDocument();

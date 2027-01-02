@@ -15,7 +15,8 @@ import { customerApi } from "@/lib/auth/session";
 const COPY = {
   400: "Não foi possível adicionar. Confira a quantidade.",
   404: "Este tamanho não está mais disponível.",
-  409: "Este tamanho acabou de esgotar.",
+  // The only conflict here is the limit per size. Stock is checked at checkout.
+  409: "A sacola aceita até 999 unidades de cada tamanho.",
 } as const;
 
 export async function POST(request: NextRequest) {

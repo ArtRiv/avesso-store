@@ -82,6 +82,7 @@ test.describe("Jornada Completa do Cliente", () => {
     await expect(pixButton).toBeVisible();
     await pixButton.click();
     await expect(pixButton).toHaveAttribute("aria-pressed", "true");
+    await page.getByLabel("CPF ou CNPJ").fill("529.982.247-25");
 
     // 7. Finalização do Pedido
     const finishOrderButton = page.getByRole("button", { name: /Finalizar pedido/i });

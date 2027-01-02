@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { apiFetch, problemMessage, SessionEndedError } from "@/lib/api/browser";
 import { Badge } from "@/components/badge";
+import { PaymentChoice, usePaymentChoice } from "@/components/payment-choice";
 import { Button } from "@/components/ui/button";
 import { WaitBar } from "@/components/wait-bar";
 import {
@@ -13,6 +14,7 @@ import {
 } from "@/lib/order-status";
 import type { components } from "@/lib/api/schema";
 import { estimatedDelivery, formatBRL, formatOrderRef } from "@/lib/format";
+import type { PaymentMethods } from "@/lib/payment";
 
 type Order = components["schemas"]["OrderResponse"];
 type PaidOrder = components["schemas"]["OrderWithPaymentResponse"];
@@ -39,14 +41,19 @@ function isSettled(status: Order["status"]): boolean {
 export function OrderView({
   initialOrder,
   cancelledAtProvider,
+  paymentMethods,
 }: {
   initialOrder: Order;
   cancelledAtProvider: boolean;
+  /** Null when they could not be read, or when the order no longer needs one. */
+  paymentMethods: PaymentMethods | null;
 }) {
   const [order, setOrder] = useState(initialOrder);
   const [gaveUp, setGaveUp] = useState(false);
   const [paying, setPaying] = useState(false);
   const [payError, setPayError] = useState<string | null>(null);
+  const payment = usePaymentChoice(paymentMethods, initialOrder.paymentMethod);
+  const headingRef = useRef<HTMLHeadingElement>(null);
   // Started inside the effect, not during render: reading the clock while
   // rendering is impure, and a re-render would quietly restart the minute.
   const startedAt = useRef<number | null>(null);
@@ -148,6 +155,12 @@ export function OrderView({
   }
 
   async function pay() {
+    const fields = payment.read();
+
+    if (!fields) {
+      return;
+    }
+
     setPaying(true);
     setPayError(null);
 
@@ -156,7 +169,13 @@ export function OrderView({
     try {
       const response = await apiFetch(`/api/orders/${order.id}/pay`, {
         method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(fields),
       });
+
+      if (await payment.refused(response, fields.paymentMethod)) {
+        return;
+      }
 
       if (!response.ok) {
         setPayError(await problemMessage(response));
@@ -169,6 +188,14 @@ export function OrderView({
       if (next.payment?.mode === "hosted" && next.payment.url) {
         leaving = true;
         window.location.href = next.payment.url;
+
+        return;
+      }
+
+      // A PIX is paid on this page, where its code takes the place of the form.
+      if (next.paymentMethod === "PIX" && next.pixPayload) {
+        setOrder(next);
+        headingRef.current?.focus();
 
         return;
       }
@@ -197,7 +224,9 @@ export function OrderView({
         Pedido #{formatOrderRef(order.id)}
       </p>
 
-      <h1 className="text-h1">Recebemos seu pedido</h1>
+      <h1 ref={headingRef} tabIndex={-1} className="text-h1 outline-none">
+        Recebemos seu pedido
+      </h1>
 
       {hasPix && order.status === "CREATED" ? (
         <PixPaymentBlock
@@ -240,9 +269,15 @@ export function OrderView({
               : "Você voltou sem concluir o pagamento. O pedido está guardado e as peças já saíram do estoque para você."}
           </p>
 
+          <PaymentChoice choice={payment} narrow />
+
           {/* Ink, not rust. §1 rations rust to four places and the recovery CTA
               it names is the stock conflict's, not this one. */}
-          <Button type="button" disabled={paying} onClick={() => void pay()}>
+          <Button
+            type="button"
+            disabled={paying || !payment.method}
+            onClick={() => void pay()}
+          >
             {paying ? "Abrindo o pagamento" : "Pagar pedido"}
           </Button>
 

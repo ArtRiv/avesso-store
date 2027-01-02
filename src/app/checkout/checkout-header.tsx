@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
  */
 export function CheckoutHeader() {
   return (
-    <header className="flex h-20 flex-none items-center justify-between border-b border-hairline px-24">
+    <header className="flex h-20 flex-none items-center justify-between gap-6 border-b border-hairline px-6 md:px-12 lg:px-24">
       <Link
         href="/"
         className={cn(

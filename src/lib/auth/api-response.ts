@@ -2,7 +2,7 @@ import "server-only";
 
 import { NextResponse } from "next/server";
 
-import { ApiError } from "@/lib/api/errors";
+import { ApiError, type ErrorBody } from "@/lib/api/errors";
 
 /**
  * How a BFF route answers when the backend refuses.
@@ -30,6 +30,16 @@ const SHARED: StatusCopy = {
   504: "O servidor demorou demais para responder. Recarregue a página e confira antes de tentar de novo.",
 };
 
+/**
+ * The refusals that carry a code say the same thing on every route, and more
+ * than their status does. The code goes along, for the screen to act on it.
+ */
+const BY_CODE: Readonly<Record<NonNullable<ErrorBody["code"]>, string>> = {
+  PAYMENT_METHOD_UNAVAILABLE:
+    "Esta forma de pagamento não está mais disponível. Escolha outra.",
+  BUYER_DOCUMENT_REQUIRED: "Informe o CPF ou CNPJ para pagar desta forma.",
+};
+
 export function errorResponse(error: unknown, copy: StatusCopy): NextResponse {
   if (error instanceof Error && error.name === "TimeoutError") {
     return NextResponse.json(
@@ -42,7 +52,12 @@ export function errorResponse(error: unknown, copy: StatusCopy): NextResponse {
     return NextResponse.json({ error: GATEWAY_FALLBACK }, { status: 502 });
   }
 
-  const message = copy[error.status] ?? SHARED[error.status] ?? FALLBACK;
+  const code = error.body?.code;
+  const message =
+    (code && BY_CODE[code]) ??
+    copy[error.status] ??
+    SHARED[error.status] ??
+    FALLBACK;
 
   const headers = new Headers();
 
@@ -53,7 +68,7 @@ export function errorResponse(error: unknown, copy: StatusCopy): NextResponse {
   }
 
   return NextResponse.json(
-    { error: message },
+    { error: message, code },
     { status: error.status, headers },
   );
 }

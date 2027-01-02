@@ -295,7 +295,6 @@ export default async function OrderDetailPage({
             {order.refundedAt ? (
               <Row label="Reembolsado" value={fullDate(order.refundedAt)} />
             ) : null}
-            <Row label="Intent" value={truncate(order.paymentIntentRef)} mono />
             <p className="border-t border-admin-hairline pt-3 text-[12px] leading-relaxed text-admin-dim">
               Quem move o pedido para pago é o webhook, não o retorno do
               navegador.
@@ -415,15 +414,6 @@ function Total({ label, value }: { label: string; value: number }) {
       </span>
     </div>
   );
-}
-
-/** An internal provider reference, shortened. It is traceability, not data. */
-function truncate(ref: string | null): string {
-  if (!ref) {
-    return "—";
-  }
-
-  return ref.length > 16 ? `${ref.slice(0, 8)}…${ref.slice(-4)}` : ref;
 }
 
 const full = new Intl.DateTimeFormat("pt-BR", {

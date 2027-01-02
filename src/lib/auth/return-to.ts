@@ -1,16 +1,22 @@
+/** Stands in for this store's own address, which the answer leaves out. */
+const ORIGIN = "https://store.invalid";
+
 /**
- * Reduces a `?next=` parameter to something safe to redirect to.
+ * Reduces a `?next=` parameter to a path on this origin, with its query.
  *
- * Only a same-origin absolute path survives. Anything else — a full URL, a
- * protocol-relative `//evil.example`, a fragment — becomes the home page.
- * Without this the refresh and login routes would be an open redirect: a link
- * that sends the customer through this app's own domain and out to someone
- * else's, which is how a convincing phishing page gets its address bar.
+ * The value is read the way a browser reads it, and the answer comes from the
+ * result rather than from the text. Anything that is not an absolute path, or
+ * that resolves to another origin, becomes the home page. So does a path that
+ * starts with "//" once resolved, which on its own names a host.
  */
 export function safeReturnTo(raw: string | null | undefined): string {
-  if (!raw || !raw.startsWith("/") || raw.startsWith("//")) {
+  if (!raw?.startsWith("/") || !URL.canParse(raw, ORIGIN)) {
     return "/";
   }
 
-  return raw;
+  const { origin, pathname, search } = new URL(raw, ORIGIN);
+
+  return origin === ORIGIN && !pathname.startsWith("//")
+    ? `${pathname}${search}`
+    : "/";
 }

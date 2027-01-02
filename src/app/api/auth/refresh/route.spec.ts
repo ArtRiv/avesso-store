@@ -23,8 +23,12 @@ vi.mock("next/headers", () => ({
 
 const { GET, POST } = await import("./route");
 
-const navigate = () =>
-  GET(new NextRequest("http://loja.test/api/auth/refresh?next=/sacola"));
+const navigate = (next = "/sacola") =>
+  GET(
+    new NextRequest(
+      `http://loja.test/api/auth/refresh?next=${encodeURIComponent(next)}`,
+    ),
+  );
 
 beforeEach(() => {
   refreshSession.mockReset();
@@ -109,4 +113,20 @@ it("notes that a navigation was just renewed", async () => {
   await navigate();
 
   expect(jar.get("av_renewed")).toMatchObject({ httpOnly: true, maxAge: 30 });
+});
+
+it.each([
+  ["/catalogo?pagina=2", "http://loja.test/catalogo?pagina=2"],
+  ["//host.test", "http://loja.test/"],
+  ["/\\host.test", "http://loja.test/"],
+  ["/\t/host.test", "http://loja.test/"],
+  ["/.//host.test", "http://loja.test/"],
+  ["https://host.test/", "http://loja.test/"],
+])("sends a navigation with next=%j to %s", async (next, location) => {
+  refreshSession.mockResolvedValue({ accessToken: "a", refreshToken: "rt-2" });
+
+  const response = await navigate(next);
+
+  expect(response.status).toBe(307);
+  expect(response.headers.get("location")).toBe(location);
 });

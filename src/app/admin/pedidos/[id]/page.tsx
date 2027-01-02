@@ -32,7 +32,7 @@ export default async function OrderDetailPage({
   params,
 }: PageProps<"/admin/pedidos/[id]">) {
   const { id } = await params;
-  const api = await requireAdminApi();
+  const api = await requireAdminApi("/admin/pedidos");
 
   let order: Order;
 

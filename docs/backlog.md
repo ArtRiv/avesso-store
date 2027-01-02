@@ -335,9 +335,15 @@ Não comece esta antes da BE-2 estar implantada e o `pnpm api:types` regenerado.
 
 ---
 
-### FE-8 · `frontend` · A tela `/admin/acesso`
+### FE-8 · ✅ feito · A tela `/admin/acesso`
 
-Depende de **BE-3**. Ver a seção "Acesso" no fim deste arquivo.
+Depende de **BE-3**.
+
+**Feito.** Lista a equipe, encontra uma conta pelo e-mail exato, troca o papel,
+concede e retira permissão, com confirmação antes de trocar papel ou retirar.
+Só quem tem `staff.manage` vê o menu, a tela e as rotas. Os três papéis são
+escritos na tela porque a API não tem rota que os liste. O painel passou a caber
+em 375px: o trilho vira uma faixa que rola de lado.
 
 ---
 

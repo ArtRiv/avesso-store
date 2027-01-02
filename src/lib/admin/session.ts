@@ -1,10 +1,14 @@
 import "server-only";
 
+import { redirect } from "next/navigation";
 import { cache } from "react";
 
 import { apiAs } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
+import type { components } from "@/lib/api/schema";
 import { customerApi } from "@/lib/auth/session";
+
+import { sectionsFor, type SectionHref } from "./sections";
 
 /**
  * Whether this session may run the back office — asked of the API, because
@@ -38,9 +42,31 @@ export type AdminAccess = "granted" | "denied" | "signed-out";
  * page loads has to bite on the second one.
  */
 export const adminAccess = cache(async (): Promise<AdminAccess> => {
+  const answer = await askMe();
+
+  return answer ? accessFrom(answer) : "signed-out";
+});
+
+/** `GET /auth/me`, once per render. Null when there is no session to ask with. */
+const askMe = cache(async () => {
   const api = await customerApi();
 
-  return api ? probeAdminAccess(api) : "signed-out";
+  return api ? api.GET("/auth/me") : null;
+});
+
+/** The panel screens this account can open, in menu order. */
+export const openSections = cache(async (): Promise<SectionHref[]> => {
+  const answer = await askMe();
+
+  return sectionsFor(answer?.data?.permissions ?? []);
+});
+
+/** The account, when it manages who works here, and null otherwise. */
+export const staffManager = cache(async () => {
+  const answer = await askMe();
+  const me = answer?.data;
+
+  return me?.permissions.includes("staff.manage") ? me : null;
 });
 
 /**
@@ -55,8 +81,16 @@ export const adminAccess = cache(async (): Promise<AdminAccess> => {
 export async function probeAdminAccess(
   api: ReturnType<typeof apiAs>,
 ): Promise<AdminAccess> {
-  const { data, response } = await api.GET("/auth/me");
+  return accessFrom(await api.GET("/auth/me"));
+}
 
+function accessFrom({
+  data,
+  response,
+}: {
+  data?: components["schemas"]["CurrentUserResponse"];
+  response: Response;
+}): AdminAccess {
   if (response.ok && data) {
     if (
       data.role === "ADMIN" ||
@@ -66,7 +100,9 @@ export async function probeAdminAccess(
           p.startsWith("products.") ||
           p.startsWith("orders.") ||
           p.startsWith("reports.") ||
-          p.startsWith("categories."),
+          p.startsWith("categories.") ||
+          p.startsWith("staff.") ||
+          p.startsWith("integrations."),
       )
     ) {
       return "granted";
@@ -100,12 +136,21 @@ export class AdminAccessError extends Error {
  *
  * The layout has usually decided this already; a page calling it again costs
  * nothing, because `adminAccess` answered once for the whole render.
+ *
+ * With `section`, an account that cannot open that screen goes to `/admin`,
+ * which picks the first one it can.
  */
-export async function requireAdminApi(): Promise<ReturnType<typeof apiAs>> {
+export async function requireAdminApi(
+  section?: SectionHref,
+): Promise<ReturnType<typeof apiAs>> {
   const access = await adminAccess();
 
   if (access !== "granted") {
     throw new AdminAccessError(access);
+  }
+
+  if (section && !(await openSections()).includes(section)) {
+    redirect("/admin");
   }
 
   const api = await customerApi();

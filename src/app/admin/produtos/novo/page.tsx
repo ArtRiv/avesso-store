@@ -17,7 +17,7 @@ import { NewProductForm } from "./new-product-form";
  * sizes panel and the rest of the catalogue work already live.
  */
 export default async function NewProductPage() {
-  const api = await requireAdminApi();
+  const api = await requireAdminApi("/admin/produtos");
   const categories = unwrap(await api.GET("/categories"));
 
   return (

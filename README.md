@@ -18,7 +18,7 @@ Storefront de e-commerce moderno e responsivo desenvolvido com Next.js 16 (App R
 - **Cálculo de Frete**: Integração com Melhor Envio e faixas de CEP com consulta automática de endereço via CEP.
 - **Checkout Híbrido**: Pagamentos transparentes com Pix (QR Code dinâmico do Asaas) e Cartão de crédito (Mercado Pago).
 - **Área do Cliente**: Histórico e detalhamento de pedidos em tempo real (`/minha-conta/pedidos`).
-- **Painel Administrativo (`/admin`)**: Gestão de catálogo e variantes, acompanhamento de pedidos, emissão de etiquetas de envio e relatórios de vendas.
+- **Painel Administrativo (`/admin`)**: Gestão de catálogo e variantes, acompanhamento de pedidos, emissão de etiquetas de envio, relatórios de vendas e gestão de acesso da equipe (`staff.manage`).
 - **Customização de Marca**: Identidade visual (cores, logo, nome da loja) centralizada em `src/config/site.ts`.
 - **Conformidade Legal**: Páginas de Trocas e Devoluções, Termos de Uso e Política de Privacidade conforme o Decreto Federal 7.962/2013 e CDC Art. 49.
 
@@ -34,6 +34,7 @@ pnpm install
 cp .env.example .env.local
 
 # 3. Sincronizar tipos com a API (OpenAPI)
+# lê o openapi.json da main do commerce-core; OPENAPI_SOURCE aponta para outro arquivo ou URL
 pnpm api:types
 
 # 4. Iniciar em desenvolvimento

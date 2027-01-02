@@ -95,6 +95,17 @@ export function OrdersIcon(props: AdminIconProps) {
  * The drag handle on a size row. Purely decorative — the row it sits on is
  * what carries the reordering, including from the keyboard.
  */
+/** Rail: Acesso. Duas pessoas. */
+export function StaffIcon(props: AdminIconProps) {
+  return (
+    <Icon viewBox="0 0 16 16" {...props}>
+      <circle cx="6" cy="5" r="2.5" />
+      <path d="M2 14c0-2.5 1.8-4 4-4s4 1.5 4 4" />
+      <path d="M10.5 3a2.5 2.5 0 0 1 0 4.5M11.5 10.3c1.6.4 2.5 1.8 2.5 3.7" />
+    </Icon>
+  );
+}
+
 export function DragHandleIcon(props: AdminIconProps) {
   return (
     <Icon viewBox="0 0 16 16" {...props}>

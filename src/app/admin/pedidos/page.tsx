@@ -58,7 +58,7 @@ export default async function OrdersPage({
   const search = typeof params.search === "string" ? params.search.trim() : "";
   const page = Math.max(1, Number(params.page) || 1);
 
-  const api = await requireAdminApi();
+  const api = await requireAdminApi("/admin/pedidos");
   const data = unwrap(
     await api.GET("/orders", {
       params: {

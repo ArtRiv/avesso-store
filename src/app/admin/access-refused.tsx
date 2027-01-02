@@ -40,12 +40,12 @@ export function SignedOut() {
       title="Entre para abrir o painel"
       action={
         <Button asChild size="admin" className="self-start">
-          <Link href="/entrar?next=/admin/produtos">Entrar</Link>
+          <Link href="/entrar?next=/admin">Entrar</Link>
         </Button>
       }
     >
       A sessão expirou ou nunca começou. O painel abre com a mesma conta da
-      loja, desde que ela tenha permissão de catálogo.
+      loja, desde que ela tenha acesso a ele.
     </Refusal>
   );
 }
@@ -60,9 +60,8 @@ export function AccessDenied() {
         </Button>
       }
     >
-      O painel exige permissões de catálogo e de pedidos, que são concedidas
-      direto no banco — não há tela que as conceda, aqui nem na API. Se esta
-      conta deveria ter acesso, quem administra a loja precisa promovê-la.
+      O painel abre para quem trabalha na loja. Se esta conta deveria ter
+      acesso, quem administra a loja pode liberar em Acesso, no painel.
     </Refusal>
   );
 }

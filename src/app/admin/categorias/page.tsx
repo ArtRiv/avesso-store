@@ -23,7 +23,7 @@ import { CategoriesView } from "./categories-view";
  * looking at a category with three drafts in it needs to see three, not zero.
  */
 export default async function CategoriesPage() {
-  const api = await requireAdminApi();
+  const api = await requireAdminApi("/admin/categorias");
   const categories = unwrap(await api.GET("/categories"));
 
   const counts = await Promise.all(

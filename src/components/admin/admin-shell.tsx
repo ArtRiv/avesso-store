@@ -10,30 +10,33 @@ import {
   OrdersIcon,
   ProductsIcon,
   ReportsIcon,
+  StaffIcon,
 } from "@/components/admin-icons";
 import {
   FilterNavigationProvider,
   FilterWaitBar,
 } from "@/components/filter-navigation";
+import type { SectionHref } from "@/lib/admin/sections";
 import { cn } from "@/lib/utils";
 
 /**
  * The chrome every panel screen sits in: a 64px bar and a 240px rail.
  *
  * Two groups, no dashboard. The canvas has no home for the panel and this does
- * not invent one — `/admin` redirects to Produtos, because a landing page with
- * nothing on it is worse than arriving somewhere useful.
+ * not invent one — `/admin` redirects to the first screen the account can open,
+ * because a landing page with nothing on it is worse than arriving somewhere
+ * useful.
  *
  * Relatórios was absent while the canvas's own note held: "the permissions
  * exist, the routes do not, and drawing those screens now would be the design
  * dictating the contract." The four routes behind `reports.read` are deployed
- * now, so the screen exists and the link is here. Clientes and Acesso are
- * still absent, for exactly the reason that note gives.
+ * now, so the screen exists and the link is here. Clientes is still absent, for
+ * exactly the reason that note gives.
  *
- * The link shows for anyone the panel let in, including an operator who holds
- * catalogue and orders but not `reports.read`. That is on purpose: the screen
- * says so plainly when the API refuses, and a hidden link has never been what
- * protected anything — every one of those four routes re-asks the backend.
+ * The rail shows only the screens the account can open, so no link leads to a
+ * refusal. It protects nothing: every route re-asks the backend.
+ *
+ * Below `md` the rail becomes one row that scrolls sideways.
  */
 const SECTIONS = [
   {
@@ -56,11 +59,19 @@ const SECTIONS = [
       { href: "/admin/integracoes", label: "Integrações", Icon: IntegrationsIcon },
     ],
   },
-] as const;
+  {
+    label: "Equipe",
+    items: [{ href: "/admin/acesso", label: "Acesso", Icon: StaffIcon }],
+  },
+] satisfies {
+  label: string;
+  items: { href: SectionHref; label: string; Icon: typeof StaffIcon }[];
+}[];
 
 export function AdminShell({
   name,
   email,
+  sections,
   children,
 }: {
   /**
@@ -68,20 +79,27 @@ export function AdminShell({
    */
   name?: string | null;
   email: string | null;
+  /** The screens this account can open. */
+  sections: readonly SectionHref[];
   children: React.ReactNode;
 }) {
+  const groups = SECTIONS.map((group) => ({
+    ...group,
+    items: group.items.filter((item) => sections.includes(item.href)),
+  })).filter((group) => group.items.length > 0);
+
   return (
     <div className="flex min-h-full flex-col bg-admin-bg">
-      <header className="flex h-16 shrink-0 items-center justify-between border-b border-admin-hairline bg-paper px-8">
+      <header className="flex h-16 shrink-0 items-center justify-between border-b border-admin-hairline bg-paper px-4 md:px-8">
         <div className="flex items-center gap-4">
           <BackOfficeIcon className="text-ink" />
           <span className="type-meta tracking-[0.22em]">Back office</span>
-          <span className="h-5 w-px bg-admin-hairline" />
+          <span className="hidden h-5 w-px bg-admin-hairline md:block" />
           <Link href="/" className="type-meta text-muted hover:text-rust">
             AVESSO
           </Link>
         </div>
-        <div className="flex items-center gap-6">
+        <div className="hidden items-center gap-6 md:flex">
           {name || email ? (
             <div className="flex flex-col items-end">
               {name ? (
@@ -102,14 +120,14 @@ export function AdminShell({
         </div>
       </header>
 
-      <div className="flex flex-grow items-stretch">
+      <div className="flex flex-grow flex-col items-stretch md:flex-row">
         <nav
           aria-label="Seções do painel"
-          className="flex w-60 shrink-0 flex-col gap-8 border-r border-admin-hairline bg-paper py-8"
+          className="flex shrink-0 overflow-x-auto border-b border-admin-hairline bg-paper md:w-60 md:flex-col md:gap-8 md:border-r md:border-b-0 md:py-8"
         >
-          {SECTIONS.map((section) => (
-            <div key={section.label} className="flex flex-col gap-1">
-              <h2 className="type-meta px-6 pb-2 text-admin-dim">
+          {groups.map((section) => (
+            <div key={section.label} className="flex gap-1 md:flex-col">
+              <h2 className="type-meta hidden px-6 pb-2 text-admin-dim md:block">
                 {section.label}
               </h2>
               {section.items.map((item) => (
@@ -119,10 +137,10 @@ export function AdminShell({
           ))}
         </nav>
 
-        <div className="flex flex-grow flex-col">
+        <div className="flex min-w-0 flex-grow flex-col">
           <FilterNavigationProvider>
             <FilterWaitBar label="Atualizando a tela" className="-mb-0.5" />
-            <main className="flex flex-grow flex-col gap-7 px-12 pt-8 pb-16">
+            <main className="flex flex-grow flex-col gap-7 px-4 pt-6 pb-16 md:px-12 md:pt-8">
               {children}
             </main>
           </FilterNavigationProvider>
@@ -151,7 +169,7 @@ function RailLink({
       href={href}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "flex items-center gap-3 border-l-2 px-6 py-2.5 text-[14px] leading-tight",
+        "flex items-center gap-3 border-b-2 px-4 py-3 text-[14px] leading-tight whitespace-nowrap md:border-b-0 md:border-l-2 md:px-6 md:py-2.5",
         active
           ? "border-ink bg-admin-bg font-medium text-ink"
           : "border-transparent text-muted hover:text-ink",

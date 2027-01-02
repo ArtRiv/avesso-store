@@ -72,8 +72,9 @@ builds too, and needs ports 3099 and 5173 free.
   security hole in a commit, PR, issue or doc.
 
 - **Never hand-write a request or response type.** They come from
-  `src/lib/api/schema.d.ts`, which `pnpm api:types` regenerates from
-  `/docs-json`. Never edit it by hand.
+  `src/lib/api/schema.d.ts`, which `pnpm api:types` regenerates from the
+  `openapi.json` on commerce-core's `main`. For a change not merged yet, set
+  `OPENAPI_SOURCE` to a local file or URL. Never edit it by hand.
 - **Never invent an endpoint or a field.** Not in the OpenAPI document means it
   does not exist, and the answer is a PR to commerce-core following
   `docs/upstream-first.md` — never a clever fix here.

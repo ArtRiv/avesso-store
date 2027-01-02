@@ -81,7 +81,7 @@ export function AdminShell({
    */
   name?: string | null;
   email: string | null;
-  /** The account\'s role in the API, when it said. */
+  /** The account's role in the API, when it said. */
   role?: string;
   /** The screens this account can open. */
   sections: readonly SectionHref[];

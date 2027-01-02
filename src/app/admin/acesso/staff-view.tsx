@@ -44,6 +44,9 @@ async function ask<T>(
   }
 }
 
+const lookup = (email: string) =>
+  `/api/admin/staff?email=${encodeURIComponent(email)}`;
+
 const json = (method: string, body: unknown): RequestInit => ({
   method,
   headers: { "content-type": "application/json" },
@@ -64,18 +67,44 @@ export function StaffView({
   accounts: StaffAccount[];
   selfId: string;
 }) {
+  const router = useRouter();
   const [email, setEmail] = useState("");
   /** Null while no search is on screen. */
   const [found, setFound] = useState<StaffAccount[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  /** One account, read again or just answered, in place of the one on screen. */
+  function replace(fresh: StaffAccount | undefined) {
+    setFound(
+      (current) =>
+        current?.map((a) => (fresh && a.id === fresh.id ? fresh : a)) ?? null,
+    );
+  }
+
+  /** A refusal often means somebody else changed the account meanwhile. */
+  async function readAgain(account: StaffAccount) {
+    router.refresh();
+
+    if (found) {
+      const answer = await ask<{ items: StaffAccount[] }>(lookup(account.email));
+
+      if ("data" in answer) {
+        replace(answer.data.items[0]);
+      }
+    }
+  }
+
   async function search() {
+    if (busy) {
+      return;
+    }
+
     setBusy(true);
     setError(null);
 
     const answer = await ask<{ items: StaffAccount[] }>(
-      `/api/admin/staff?email=${encodeURIComponent(email.trim())}`,
+      lookup(email.trim()),
     );
 
     if ("error" in answer) {
@@ -111,7 +140,7 @@ export function StaffView({
               setEmail(event.target.value);
             }}
           />
-          <Button type="submit" size="admin-lg" disabled={busy}>
+          <Button type="submit" size="admin-lg" aria-disabled={busy}>
             {busy ? "Buscando" : "Buscar"}
           </Button>
           {found ? (
@@ -147,7 +176,11 @@ export function StaffView({
           account={account}
           isSelf={account.id === selfId}
           onChanged={(changed) => {
-            setFound((current) => current && [changed]);
+            replace(changed);
+            router.refresh();
+          }}
+          onRefused={() => {
+            void readAgain(account);
           }}
         />
       ))}
@@ -155,11 +188,15 @@ export function StaffView({
   );
 }
 
+// The button pressed can be a screen away from where the answer lands. Outside
+// the component, so React calls it when the message appears and not per render.
+const reveal = (node: HTMLElement | null) =>
+  node?.scrollIntoView?.({ block: "nearest" });
+
 function Problem({ children }: { children: React.ReactNode }) {
   return (
     <p
-      // The button pressed can be a screen away from where the answer lands.
-      ref={(node) => node?.scrollIntoView?.({ block: "nearest" })}
+      ref={reveal}
       role="alert"
       className="border-l-2 border-clay py-2 pl-3.5 text-small text-clay"
     >
@@ -175,12 +212,13 @@ function AccountCard({
   account,
   isSelf,
   onChanged,
+  onRefused,
 }: {
   account: StaffAccount;
   isSelf: boolean;
   onChanged: (account: StaffAccount) => void;
+  onRefused: () => void;
 }) {
-  const router = useRouter();
   const ids = useId();
   const card = useRef<HTMLElement>(null);
   const opener = useRef<HTMLElement | null>(null);
@@ -212,13 +250,13 @@ function AccountCard({
 
     if ("error" in answer) {
       setResult({ error: answer.error });
+      onRefused();
     } else {
       setResult({ done });
       setPermission("");
       // What was clicked may be leaving the card: keep the focus on the card.
       opener.current = null;
       onChanged(answer.data);
-      router.refresh();
     }
 
     setRole(null);
@@ -252,29 +290,38 @@ function AccountCard({
         </div>
       </header>
 
-      <div className="flex flex-col gap-2">
-        <Label htmlFor={`${ids}-role`}>Papel</Label>
-        <div className="flex flex-wrap gap-2">
-          <Choice
-            id={`${ids}-role`}
-            value={chosenRole}
-            onChange={setRole}
-            options={roles.map((name) => [name, roleCopy(name).label])}
-          />
-          <Button
-            type="button"
-            variant="secondary"
-            size="admin-lg"
-            disabled={busy || chosenRole === account.role}
-            onClick={() => {
-              confirm({ role: chosenRole });
-            }}
-          >
-            Trocar papel
-          </Button>
+      {isSelf ? (
+        <p className="text-[13px] text-muted">
+          Só outra pessoa que gerencia o acesso muda o seu papel ou dá
+          permissões a você.
+        </p>
+      ) : (
+        <div className="flex flex-col gap-2">
+          <Label htmlFor={`${ids}-role`}>Papel</Label>
+          <div className="flex flex-wrap gap-2">
+            <Choice
+              id={`${ids}-role`}
+              value={chosenRole}
+              onChange={setRole}
+              options={roles.map((name) => [name, roleCopy(name).label])}
+            />
+            <Button
+              type="button"
+              variant="secondary"
+              size="admin-lg"
+              aria-disabled={busy || chosenRole === account.role}
+              onClick={() => {
+                if (!busy && chosenRole !== account.role) {
+                  confirm({ role: chosenRole });
+                }
+              }}
+            >
+              Trocar papel
+            </Button>
+          </div>
+          <p className="text-[13px] text-muted">{roleCopy(chosenRole).about}</p>
         </div>
-        <p className="text-[13px] text-muted">{roleCopy(chosenRole).about}</p>
-      </div>
+      )}
 
       <div className="flex flex-col gap-3">
         <h3 className="type-meta">Permissões extras</h3>
@@ -322,7 +369,7 @@ function AccountCard({
           </details>
         ) : null}
 
-        {grantable.length > 0 ? (
+        {!isSelf && grantable.length > 0 ? (
           <div className="flex flex-col gap-2">
             <Label htmlFor={`${ids}-grant`}>Outra permissão</Label>
             <div className="flex flex-wrap gap-2">
@@ -343,8 +390,17 @@ function AccountCard({
                 type="button"
                 variant="secondary"
                 size="admin-lg"
-                disabled={busy || permission === ""}
+                aria-disabled={busy || permission === ""}
                 onClick={() => {
+                  if (busy || permission === "") {
+                    return;
+                  }
+
+                  // With nothing left to grant, this button leaves the card.
+                  if (grantable.length === 1) {
+                    card.current?.focus();
+                  }
+
                   void send(
                     "/permissions",
                     json("POST", { permission }),
@@ -410,12 +466,11 @@ function AccountCard({
             </>
           ) : (
             <>
-              {isSelf
-                ? "Você perde esta permissão na hora."
-                : "A perda vale a partir da próxima ação da pessoa."}
               {account.rolePermissions.includes(pending.revoke)
-                ? " O papel dela continua dando esta permissão."
-                : ""}
+                ? `O papel ${roleCopy(account.role).label} continua dando esta permissão.`
+                : isSelf
+                  ? "Você perde esta permissão na hora."
+                  : "A perda vale a partir da próxima ação da pessoa."}
             </>
           )}
         </ConfirmAccessDialog>

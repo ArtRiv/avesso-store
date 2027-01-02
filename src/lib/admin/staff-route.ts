@@ -2,11 +2,11 @@ import "server-only";
 
 import { NextResponse } from "next/server";
 
+import { unwrap } from "@/lib/api/client";
 import type { StatusCopy } from "@/lib/auth/api-response";
 import { customerApi } from "@/lib/auth/session";
 
-import { withAdminApi } from "./route";
-import { adminAccess, staffManager } from "./session";
+import { refusal, sessionExpired } from "./route";
 
 export const NOT_A_MANAGER = "Esta conta não gerencia o acesso da equipe.";
 
@@ -18,23 +18,32 @@ type AdminApi = NonNullable<Awaited<ReturnType<typeof customerApi>>>;
 /**
  * `withAdminApi` for the staff routes: refuses an account without
  * `staff.manage` before the call, and hands the handler the caller's id, which
- * is what tells the two meanings of a 409 apart.
+ * is what tells the two meanings of a 409 apart. One question to the API
+ * answers both.
  */
 export async function withStaffApi<T>(
   call: (api: AdminApi, selfId: string) => Promise<T>,
   copy: (selfId: string) => StatusCopy = () => ({}),
 ): Promise<NextResponse> {
-  const me = await staffManager();
+  const api = await customerApi();
 
-  // Without a session the shared gate below answers 401, which the browser
-  // repairs with a refresh.
-  if (!me && (await adminAccess()) !== "signed-out") {
-    return NextResponse.json({ error: NOT_A_MANAGER }, { status: 403 });
+  if (!api) {
+    return sessionExpired();
   }
 
-  const selfId = me?.id ?? "";
+  let statusCopy: StatusCopy = {};
 
-  return withAdminApi({ 403: NOT_A_MANAGER, ...copy(selfId) }, (api) =>
-    call(api, selfId),
-  );
+  try {
+    const me = unwrap(await api.GET("/auth/me"));
+
+    if (!me.permissions.includes("staff.manage")) {
+      return NextResponse.json({ error: NOT_A_MANAGER }, { status: 403 });
+    }
+
+    statusCopy = { 403: NOT_A_MANAGER, ...copy(me.id) };
+
+    return NextResponse.json(await call(api, me.id));
+  } catch (error) {
+    return refusal(error, statusCopy);
+  }
 }

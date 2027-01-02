@@ -42,7 +42,7 @@ export async function withAdminApi<T>(
   const access = await adminAccess();
 
   if (access === "signed-out") {
-    return NextResponse.json({ error: "Sessão expirada." }, { status: 401 });
+    return sessionExpired();
   }
 
   if (access === "denied") {
@@ -55,7 +55,7 @@ export async function withAdminApi<T>(
   const api = await customerApi();
 
   if (!api) {
-    return NextResponse.json({ error: "Sessão expirada." }, { status: 401 });
+    return sessionExpired();
   }
 
   try {
@@ -65,12 +65,19 @@ export async function withAdminApi<T>(
       ? new NextResponse(null, { status: 204 })
       : NextResponse.json(result, { status: successStatus });
   } catch (error) {
-    if (error instanceof ApiError && error.isUnauthorized) {
-      return NextResponse.json({ error: "Sessão expirada." }, { status: 401 });
-    }
-
-    return errorResponse(error, copy);
+    return refusal(error, copy);
   }
+}
+
+/** The 401 that makes the browser refresh the session and ask again. */
+export function sessionExpired(): NextResponse {
+  return NextResponse.json({ error: "Sessão expirada." }, { status: 401 });
+}
+
+export function refusal(error: unknown, copy: StatusCopy): NextResponse {
+  return error instanceof ApiError && error.isUnauthorized
+    ? sessionExpired()
+    : errorResponse(error, copy);
 }
 
 /**

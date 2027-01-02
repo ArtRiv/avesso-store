@@ -130,8 +130,9 @@ pnpm lint:check && pnpm typecheck && pnpm test && pnpm build
 implantado. Espere o Render publicar, então regenere o cliente
 (`pnpm api:types`, que lê o `openapi.json` da `main` do commerce-core;
 `OPENAPI_SOURCE` aceita outro arquivo ou URL) e continue a tela que estava
-construindo. O tipo novo aparecendo em `schema.d.ts` é a confirmação de que
-deu certo.
+construindo. O tipo novo em `schema.d.ts` prova o merge, não o deploy: ele vem
+da `main`, não da API no ar. Para saber que o deploy saiu, procure a rota ou o
+campo no `GET /docs-json` da API publicada.
 
 ---
 

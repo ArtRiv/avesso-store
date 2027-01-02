@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 
 import { PageHeader } from "@/components/admin/page-parts";
 import { requireAdminApi, staffManager } from "@/lib/admin/session";
@@ -37,6 +38,11 @@ export default async function StaffPage({
 
   const data = unwrap(result);
   const lastPage = Math.max(1, Math.ceil(data.total / data.perPage));
+
+  // Taking the access away from everybody on the last page empties it.
+  if (page > lastPage) {
+    redirect(`/admin/acesso?page=${String(lastPage)}`);
+  }
 
   return (
     <>

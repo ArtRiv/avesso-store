@@ -5,17 +5,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api/errors";
 
 const api = { GET: vi.fn(), POST: vi.fn(), PATCH: vi.fn(), DELETE: vi.fn() };
-const session = vi.hoisted(() => ({
-  adminAccess: vi.fn(),
-  staffManager: vi.fn(),
-}));
+/** What `GET /auth/me` answers; every other GET goes to `api.GET`. */
+const me = vi.fn();
+const customerApi = vi.hoisted(() => vi.fn());
 
 vi.hoisted(() => {
   process.env.API_URL = "http://api.test";
 });
 vi.mock("server-only", () => ({}));
-vi.mock("@/lib/admin/session", () => session);
-vi.mock("@/lib/auth/session", () => ({ customerApi: async () => api }));
+vi.mock("@/lib/auth/session", () => ({ customerApi }));
 
 import { GET } from "./route";
 import { DELETE } from "./[userId]/permissions/[permission]/route";
@@ -40,9 +38,9 @@ const ok = (data: unknown) => ({
   response: new Response(null, { status: 200 }),
 });
 
-const refused = (status: number) => ({
+const refused = (status: number, headers?: HeadersInit) => ({
   error: { statusCode: status, message: "refused", error: "x" },
-  response: new Response(null, { status }),
+  response: new Response(null, { status, headers }),
 });
 
 async function errorOf(response: Response) {
@@ -60,8 +58,12 @@ const revoke = (permission: string) =>
 
 beforeEach(() => {
   vi.resetAllMocks();
-  session.adminAccess.mockResolvedValue("granted");
-  session.staffManager.mockResolvedValue({ id: "me" });
+  customerApi.mockResolvedValue({
+    ...api,
+    GET: (path: string, init?: unknown) =>
+      path === "/auth/me" ? me() : api.GET(path, init),
+  });
+  me.mockResolvedValue(ok({ id: "me", permissions: ["staff.manage"] }));
 });
 
 describe("who may call the staff routes", () => {
@@ -71,7 +73,7 @@ describe("who may call the staff routes", () => {
     ["grant", () => grant("products.create")],
     ["revoke", () => revoke("products.create")],
   ])("%s refuses an operator without staff.manage", async (_, call) => {
-    session.staffManager.mockResolvedValue(null);
+    me.mockResolvedValue(ok({ id: "me", permissions: ["orders.read"] }));
 
     const response = await call();
 
@@ -83,11 +85,40 @@ describe("who may call the staff routes", () => {
   });
 
   it("answers 401 without a session, so the browser can refresh", async () => {
-    session.adminAccess.mockResolvedValue("signed-out");
-    session.staffManager.mockResolvedValue(null);
+    customerApi.mockResolvedValue(null);
 
     expect((await lookup()).status).toBe(401);
   });
+
+  it("answers 401 when the token has expired", async () => {
+    me.mockResolvedValue(refused(401));
+
+    expect((await lookup()).status).toBe(401);
+  });
+
+  it("asks who is calling once per action", async () => {
+    api.POST.mockResolvedValue(ok({ id: "u2" }));
+
+    await grant("products.create");
+
+    expect(me).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([429, 500, 503])(
+    "passes a %i on as what it is, not as a missing permission",
+    async (status) => {
+      me.mockResolvedValue(refused(status, { "retry-after": "7" }));
+
+      const response = await lookup();
+
+      expect(response.status).toBe(status);
+      expect(await errorOf(response)).not.toMatch(/não gerencia/);
+      expect(response.headers.get("retry-after")).toBe(
+        status === 429 ? "7" : null,
+      );
+      expect(api.GET).not.toHaveBeenCalled();
+    },
+  );
 });
 
 describe("GET /api/admin/staff", () => {

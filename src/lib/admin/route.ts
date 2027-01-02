@@ -4,12 +4,22 @@ import { NextResponse } from "next/server";
 
 import { apiAs } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
-import { errorResponse, type StatusCopy } from "@/lib/auth/api-response";
+import {
+  errorResponse,
+  type CodeCopy,
+  type StatusCopy,
+} from "@/lib/auth/api-response";
 import { customerApi } from "@/lib/auth/session";
 
 import { adminAccess } from "./session";
 
 type AdminApi = ReturnType<typeof apiAs>;
+
+/** The refusals that read differently to staff than to the customer. */
+const STAFF_COPY: CodeCopy = {
+  PAYMENT_AWAITING_CONFIRMATION:
+    "O pagamento deste pedido já foi feito e falta só a confirmação. O pedido não foi alterado.",
+};
 
 /**
  * The half every panel route handler shares.
@@ -90,7 +100,7 @@ export function serviceBusy(): NextResponse {
 export function refusal(error: unknown, copy: StatusCopy): NextResponse {
   return error instanceof ApiError && error.isUnauthorized
     ? sessionExpired()
-    : errorResponse(error, copy);
+    : errorResponse(error, copy, STAFF_COPY);
 }
 
 /**

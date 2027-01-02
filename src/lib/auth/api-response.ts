@@ -19,6 +19,9 @@ import { ApiError, type ErrorBody } from "@/lib/api/errors";
  */
 export type StatusCopy = Readonly<Record<number, string>>;
 
+type ErrorCode = NonNullable<ErrorBody["code"]>;
+export type CodeCopy = Readonly<Partial<Record<ErrorCode, string>>>;
+
 const FALLBACK = "Ocorreu um erro inesperado. Tente novamente em instantes.";
 const GATEWAY_FALLBACK =
   "Não conseguimos completar a operação. Verifique sua conexão ou tente novamente mais tarde.";
@@ -35,7 +38,7 @@ const SHARED: StatusCopy = {
  * The refusals that carry a code say the same thing on every route, and more
  * than their status does. The code goes along, for the screen to act on it.
  */
-const BY_CODE: Readonly<Record<NonNullable<ErrorBody["code"]>, string>> = {
+const BY_CODE: Readonly<Record<ErrorCode, string>> = {
   PAYMENT_METHOD_UNAVAILABLE:
     "Esta forma de pagamento não está mais disponível. Escolha outra.",
   BUYER_DOCUMENT_REQUIRED: "Informe o CPF ou CNPJ para pagar desta forma.",
@@ -47,7 +50,12 @@ const BY_CODE: Readonly<Record<NonNullable<ErrorBody["code"]>, string>> = {
     "O e-mail ainda não foi confirmado. Abra o link que enviamos ou peça um novo.",
 };
 
-export function errorResponse(error: unknown, copy: StatusCopy): NextResponse {
+/** `byCode` is for a screen whose reader is not the customer. */
+export function errorResponse(
+  error: unknown,
+  copy: StatusCopy,
+  byCode: CodeCopy = {},
+): NextResponse {
   if (error instanceof Error && error.name === "TimeoutError") {
     return NextResponse.json(
       { error: copy[504] ?? SHARED[504] },
@@ -61,7 +69,7 @@ export function errorResponse(error: unknown, copy: StatusCopy): NextResponse {
 
   const code = error.body?.code;
   const message =
-    (code && BY_CODE[code]) ??
+    (code && (byCode[code] ?? BY_CODE[code])) ??
     copy[error.status] ??
     SHARED[error.status] ??
     FALLBACK;

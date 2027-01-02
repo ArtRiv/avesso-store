@@ -70,6 +70,13 @@ const askMe = cache(async () => {
   }
 });
 
+/** What the account may do, for a screen to offer only that. */
+export const panelPermissions = cache(async (): Promise<string[]> => {
+  const answer = await askMe();
+
+  return answer?.data?.permissions ?? [];
+});
+
 /** The panel screens this account can open, in menu order. */
 export const openSections = cache(async (): Promise<SectionHref[]> => {
   const answer = await askMe();

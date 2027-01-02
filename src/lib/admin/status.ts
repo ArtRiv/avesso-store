@@ -1,5 +1,7 @@
 import type { components } from "@/lib/api/schema";
 
+import type { Permission } from "./staff";
+
 type OrderStatus = components["schemas"]["OrderResponse"]["status"];
 type ProductStatus = components["schemas"]["ProductResponse"]["status"];
 
@@ -77,15 +79,16 @@ export const PRODUCT_STATUS_TONE: Readonly<
  * docs/upstream-first.md exists to prevent.
  */
 export const TRANSITIONS = [
-  { verb: "mark-paid", label: "Marcar como pago", from: "CREATED" },
-  { verb: "ship", label: "Marcar como enviado", from: "PAID" },
-  { verb: "deliver", label: "Marcar como entregue", from: "SHIPPED" },
-  { verb: "cancel", label: "Cancelar", from: "CREATED" },
-  { verb: "refund", label: "Reembolsar", from: "PAID" },
+  { verb: "mark-paid", label: "Marcar como pago", from: "CREATED", needs: "orders.update_status" },
+  { verb: "ship", label: "Marcar como enviado", from: "PAID", needs: "orders.update_status" },
+  { verb: "deliver", label: "Marcar como entregue", from: "SHIPPED", needs: "orders.update_status" },
+  { verb: "cancel", label: "Cancelar", from: "CREATED", needs: "orders.cancel" },
+  { verb: "refund", label: "Reembolsar", from: "PAID", needs: "orders.refund" },
 ] as const satisfies readonly {
   verb: string;
   label: string;
   from: OrderStatus;
+  needs: Permission;
 }[];
 
 export type TransitionVerb = (typeof TRANSITIONS)[number]["verb"];

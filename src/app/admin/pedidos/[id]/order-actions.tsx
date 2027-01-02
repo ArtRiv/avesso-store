@@ -25,7 +25,14 @@ type ShippingOption = components["schemas"]["ShippingOptionResponse"];
  */
 const DESTRUCTIVE = new Set<TransitionVerb>(["cancel", "refund"]);
 
-export function OrderActions({ order }: { order: Order }) {
+export function OrderActions({
+  order,
+  permissions,
+}: {
+  order: Order;
+  /** What this account may do. The API is still the one that decides. */
+  permissions: readonly string[];
+}) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -37,7 +44,8 @@ export function OrderActions({ order }: { order: Order }) {
   const [loadingQuotes, setLoadingQuotes] = useState(false);
   const [selectedService, setSelectedService] = useState<string>("");
 
-  const available = availableTransitions(order.status);
+  const possible = availableTransitions(order.status);
+  const available = possible.filter(({ needs }) => permissions.includes(needs));
 
   async function run(verb: TransitionVerb, body?: unknown) {
     setBusy(verb);
@@ -141,12 +149,15 @@ export function OrderActions({ order }: { order: Order }) {
   if (available.length === 0) {
     return (
       <span className="type-meta self-center text-admin-dim">
-        Sem transições disponíveis
+        {possible.length === 0
+          ? "Sem transições disponíveis"
+          : "Esta conta não muda este pedido"}
       </span>
     );
   }
 
-  const canGenerateLabel = order.status === "PAID";
+  const canGenerateLabel =
+    order.status === "PAID" && permissions.includes("orders.update_status");
 
   return (
     <div className="flex max-w-full flex-col gap-3 md:items-end">

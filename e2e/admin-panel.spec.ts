@@ -173,3 +173,27 @@ test.describe("Painel Administrativo (Back Office)", () => {
     await expect(page.getByRole("button", { name: "Desconectar" }).first()).toBeVisible();
   });
 });
+
+for (const [email, cancels] of [
+  ["operador@avesso.test", false],
+  ["gerente@avesso.test", true],
+] as const) {
+  test(`o pedido oferece a ${email} só o que a conta pode fazer`, async ({
+    page,
+    request,
+  }) => {
+    const order = await (
+      await request.post("http://localhost:3099/orders", {
+        data: { paymentMethod: "PIX", buyerDocument: "52998224725" },
+      })
+    ).json();
+
+    await page.goto(`/entrar?next=/admin/pedidos/${order.id}`);
+    await page.fill("#signin-email", email);
+    await page.fill("#signin-password", "correct horse battery staple");
+    await page.getByRole("button", { name: "Entrar" }).click();
+
+    await expect(page.getByRole("button", { name: "Marcar como pago" })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole("button", { name: "Cancelar", exact: true })).toHaveCount(cancels ? 1 : 0);
+  });
+}

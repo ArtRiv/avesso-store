@@ -120,12 +120,14 @@ const moreStaff = (count) =>
 let staff = seedStaff();
 
 const OPERATOR = account('user-admin', 'operador@avesso.test', 'Operadora AVESSO', 'operator');
+/** Pode também cancelar e reembolsar, que o papel de operação não inclui. */
+const MANAGER = account('user-gerente', 'gerente@avesso.test', 'Gerente AVESSO', 'operator', ['orders.cancel', 'orders.refund']);
 const CUSTOMER = account('user-cust', 'cliente@avesso.test', 'Marina Duarte', 'customer');
 
 /** Quem assina a requisição. O token carrega só o id, e as permissões são lidas na hora. */
 function caller(req) {
   const id = (req.headers.authorization || '').replace('Bearer mock-token-', '');
-  return [...staff, OPERATOR, CUSTOMER].find((a) => a.id === id);
+  return [...staff, OPERATOR, MANAGER, CUSTOMER].find((a) => a.id === id);
 }
 
 function may(req, permission) {
@@ -478,7 +480,7 @@ const server = http.createServer(async (req, res) => {
     if (body.email === 'novo@avesso.test') {
       return sendJson(res, 403, { statusCode: 403, error: 'Forbidden', code: 'EMAIL_NOT_VERIFIED', message: 'E-mail not verified' });
     }
-    const who = [...staff, OPERATOR].find((a) => a.email === body.email) ?? CUSTOMER;
+    const who = [...staff, OPERATOR, MANAGER].find((a) => a.email === body.email) ?? CUSTOMER;
 
     return sendJson(res, 200, {
       accessToken: `mock-token-${who.id}`,

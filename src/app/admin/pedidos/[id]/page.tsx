@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { Card, Crumb, PageHeader, ScrollFrame } from "@/components/admin/page-parts";
 import { StatusChip } from "@/components/admin/status-chip";
 import { ProductImage } from "@/components/product-image";
-import { requireAdminApi } from "@/lib/admin/session";
+import { panelPermissions, requireAdminApi } from "@/lib/admin/session";
 import { ADMIN_ORDER_LABEL, ADMIN_ORDER_TONE } from "@/lib/admin/status";
 import { unwrap } from "@/lib/api/client";
 import { readPhotos } from "@/lib/product-photos";
@@ -88,7 +88,7 @@ export default async function OrderDetailPage({
           </>
         }
       >
-        <OrderActions order={order} />
+        <OrderActions order={order} permissions={await panelPermissions()} />
       </PageHeader>
 
       <Lifecycle order={order} />

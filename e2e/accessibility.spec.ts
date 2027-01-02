@@ -28,11 +28,16 @@ function focusIsVisible(page: Page) {
   });
 }
 
+/** The stops of the barest page here, sign-in. Fewer is a page that did not render. */
+const MIN_STOPS = 7;
+
 /** Tabs through the first stops of a page, which covers every kind of control. */
 async function expectVisibleFocus(page: Page, path: string) {
   await page.goto(path);
 
-  for (let stop = 0; stop < 14; stop += 1) {
+  let stops = 0;
+
+  for (; stops < 14; stops += 1) {
     await page.keyboard.press("Tab");
 
     const name = await page.evaluate(
@@ -41,11 +46,13 @@ async function expectVisibleFocus(page: Page, path: string) {
 
     // Past the last stop: the browser, or the development tools.
     if (/^<(body|nextjs-portal)/.test(name)) {
-      return;
+      break;
     }
 
     expect(await focusIsVisible(page), `${path}: ${name}`).toBe(true);
   }
+
+  expect(stops, `${path}: paradas de foco`).toBeGreaterThanOrEqual(MIN_STOPS);
 }
 
 test("o foco do teclado aparece em cada parada", async ({ page }) => {
@@ -123,11 +130,23 @@ test("entrar com erro liga a mensagem aos campos, e trocar de painel leva o foco
 
 const AXE = createRequire(__filename).resolve("axe-core/axe.min.js");
 
+/** A page to check, and the heading that says it is the one that loaded. */
+type Screen = [path: string, heading: string, alsoShows?: string];
+
 /** Nothing wider than the screen, and nothing axe calls serious. */
-async function expectSound(page: Page, path: string, width: number) {
+async function expectSound(
+  page: Page,
+  [path, heading, alsoShows]: Screen,
+  width: number,
+) {
   await page.setViewportSize({ width, height: 800 });
   await page.goto(path);
-  await expect(page.locator("h1").first()).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(heading);
+
+  if (alsoShows) {
+    await expect(page.getByText(alsoShows, { exact: true })).toBeVisible();
+  }
+
   await page.addScriptTag({ path: AXE });
 
   const found = await page.evaluate(async () => {
@@ -159,55 +178,63 @@ test.describe("Nada sobra na largura nem falha no axe", () => {
   test.use({ contextOptions: { reducedMotion: "reduce" } });
   test.setTimeout(180_000);
 
-  test("loja, sem entrar", async ({ page }) => {
-    for (const path of [
-      "/",
-      "/catalogo",
-      "/catalogo?busca=nada",
-      "/produto/camiseta-basica",
-      "/entrar",
-      "/criar-conta",
-      "/reset-password?token=abc",
-      "/privacidade",
-      "/nao-existe",
-    ]) {
+  async function expectAllSound(page: Page, screens: Screen[]) {
+    for (const screen of screens) {
       for (const width of WIDTHS) {
-        await expectSound(page, path, width);
+        await expectSound(page, screen, width);
       }
     }
+  }
+
+  test("loja, sem entrar", async ({ page }) => {
+    await expectAllSound(page, [
+      ["/", "Doze peças. Feitas para durar anos."],
+      ["/catalogo", "Catálogo"],
+      ["/catalogo?busca=nada", "Catálogo"],
+      ["/produto/camiseta-basica", "Camiseta Básica"],
+      ["/entrar", "Entrar"],
+      ["/criar-conta", "Criar conta"],
+      ["/reset-password?token=abc", "Escolha uma senha nova"],
+      ["/verify-email", "Não foi possível confirmar"],
+      ["/privacidade", "Política de Privacidade"],
+      ["/nao-existe", "Página não encontrada"],
+    ]);
   });
 
   test("loja, com a conta", async ({ page }) => {
     await signIn(page, "cliente@avesso.test");
-    await page.request.post("/api/cart/items", {
-      data: { variantId: "var-m", quantity: 1 },
-    });
 
-    for (const path of ["/sacola", "/checkout", "/minha-conta/pedidos"]) {
-      for (const width of WIDTHS) {
-        await expectSound(page, path, width);
-      }
+    try {
+      const added = await page.request.post("/api/cart/items", {
+        data: { variantId: "var-m", quantity: 1 },
+      });
+      expect(added.status()).toBe(201);
+
+      await expectAllSound(page, [
+        ["/sacola", "Sua sacola"],
+        ["/checkout", "Finalizar pedido"],
+        ["/minha-conta/pedidos", "Meus pedidos"],
+        ["/pedido/ord-1001", "Recebemos seu pedido", "Pagamento via PIX"],
+        ["/pedido/ord-0900", "Seu pedido está a caminho", "BR123456789BR"],
+      ]);
+    } finally {
+      await page.request.delete("/api/cart/items/var-m");
     }
-
-    await page.request.delete("/api/cart/items/var-m");
   });
 
   test("painel", async ({ page }) => {
     await signIn(page, "dona@avesso.test");
 
-    for (const path of [
-      "/admin/produtos",
-      "/admin/produtos/novo",
-      "/admin/produtos/camiseta-basica",
-      "/admin/categorias",
-      "/admin/pedidos",
-      "/admin/relatorios",
-      "/admin/integracoes",
-      "/admin/acesso",
-    ]) {
-      for (const width of WIDTHS) {
-        await expectSound(page, path, width);
-      }
-    }
+    await expectAllSound(page, [
+      ["/admin/produtos", "Produtos"],
+      ["/admin/produtos/novo", "Novo produto"],
+      ["/admin/produtos/camiseta-basica", "Camiseta Básica"],
+      ["/admin/categorias", "Categorias"],
+      ["/admin/pedidos", "Pedidos"],
+      ["/admin/pedidos/ord-1001", "#ORD1-001"],
+      ["/admin/relatorios", "Relatórios"],
+      ["/admin/integracoes", "Integrações & Marketplaces"],
+      ["/admin/acesso", "Acesso"],
+    ]);
   });
 });

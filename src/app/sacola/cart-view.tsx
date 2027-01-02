@@ -9,6 +9,7 @@ import { ProductImage } from "@/components/product-image";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { formatBRL } from "@/lib/format";
+import type { ProductPhotos } from "@/lib/product-photos";
 import type { components } from "@/lib/api/schema";
 
 type Cart = components["schemas"]["CartResponse"];
@@ -21,7 +22,13 @@ type CartItem = components["schemas"]["CartItemResponse"];
  * resumo com subtotal. Todos os valores numéricos são derivados da resposta
  * da API (`itemsSubtotalCents`, `itemCount`).
  */
-export function CartView({ initialCart }: { initialCart: Cart }) {
+export function CartView({
+  initialCart,
+  photos,
+}: {
+  initialCart: Cart;
+  photos: ProductPhotos;
+}) {
   const router = useRouter();
   const [cart, setCart] = useState(initialCart);
   const [busyVariantId, setBusyVariantId] = useState<string | null>(null);
@@ -96,6 +103,7 @@ export function CartView({ initialCart }: { initialCart: Cart }) {
             <CartRow
               key={item.variantId}
               item={item}
+              imageUrls={photos[item.product.id]}
               busy={busyVariantId === item.variantId}
               onSetQuantity={setQuantity}
               onRemove={remove}
@@ -151,11 +159,13 @@ export function CartView({ initialCart }: { initialCart: Cart }) {
 
 function CartRow({
   item,
+  imageUrls,
   busy,
   onSetQuantity,
   onRemove,
 }: {
   item: CartItem;
+  imageUrls: readonly string[] | undefined;
   busy: boolean;
   onSetQuantity: (variantId: string, quantity: number) => void;
   onRemove: (variantId: string) => void;
@@ -172,6 +182,8 @@ function CartRow({
       <ProductImage
         slug={product.slug}
         name={product.name}
+        imageUrls={imageUrls}
+        sizes="64px"
         showLabel={false}
         className="w-16"
       />

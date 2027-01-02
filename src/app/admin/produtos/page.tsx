@@ -158,6 +158,8 @@ export default async function ProductsPage({
                       <ProductImage
                         slug={product.slug}
                         name={product.name}
+                        imageUrls={product.imageUrls}
+                        sizes="40px"
                         showLabel={false}
                         className={`w-10 shrink-0 ${archived ? "opacity-50 grayscale" : ""}`}
                       />

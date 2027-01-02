@@ -49,7 +49,7 @@ export default async function CatalogPage(props: PageProps<"/catalogo">) {
       <SiteHeader />
 
       <main className="flex flex-1 flex-col">
-        <div className="flex flex-col gap-8 px-24 pt-16">
+        <div className="flex flex-col gap-8 px-6 pt-12 md:px-12 lg:px-24 lg:pt-16">
           <h1 className="text-h1">Catálogo</h1>
 
           <div className="flex items-center justify-between border-t border-b border-hairline py-4">
@@ -60,7 +60,7 @@ export default async function CatalogPage(props: PageProps<"/catalogo">) {
           </div>
         </div>
 
-        <div className="grid grid-cols-[3fr_9fr] gap-16 px-24 pt-12 pb-24">
+        <div className="grid grid-cols-1 gap-12 px-6 pt-12 pb-24 md:px-12 lg:grid-cols-[3fr_9fr] lg:gap-16 lg:px-24">
           <FilterRail
             filters={filters}
             categories={scopedCategories}
@@ -70,7 +70,7 @@ export default async function CatalogPage(props: PageProps<"/catalogo">) {
 
           <div className="flex flex-col gap-16">
             {page.items.length > 0 ? (
-              <div className="grid grid-cols-4 gap-x-6 gap-y-12">
+              <div className="grid grid-cols-2 gap-x-6 gap-y-12 md:grid-cols-3 lg:grid-cols-4">
                 {page.items.map((product) => (
                   <ProductTile
                     key={product.id}
@@ -78,6 +78,8 @@ export default async function CatalogPage(props: PageProps<"/catalogo">) {
                     name={product.name}
                     priceCents={product.priceCents}
                     stockQuantity={product.stockQuantity}
+                    imageUrls={product.imageUrls}
+                    sizes="(min-width: 1024px) 16vw, (min-width: 768px) 30vw, 50vw"
                   />
                 ))}
               </div>

@@ -10,12 +10,15 @@ export function ToneBlock({
   label,
   aspect = "aspect-4/5",
   className,
+  children,
 }: {
   tone: Tone;
   /** Rótulo descritivo do produto (opcional em miniaturas pequenas). */
   label?: string;
   aspect?: string;
   className?: string;
+  /** A foto, quando existe. Ocupa o bloco inteiro — ver PhotoBlock. */
+  children?: React.ReactNode;
 }) {
   return (
     <div
@@ -36,6 +39,7 @@ export function ToneBlock({
           {label}
         </span>
       ) : null}
+      {children}
     </div>
   );
 }

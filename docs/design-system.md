@@ -215,7 +215,12 @@ proporção (4:5 em produto, 16:9 no hero), e o rótulo sai.
 
 O backend guarda `imageUrls` como URLs simples: não há upload. Enquanto
 não houver foto, mantenha o bloco de cor — é melhor que um ícone de
-imagem quebrada, e mantém o layout honesto.
+imagem quebrada, e mantém o layout honesto. O mesmo vale para a foto que não
+carrega e para a que está em um host não liberado (`NEXT_PUBLIC_IMAGE_HOSTS`).
+
+Na PDP a pilha tem sempre três posições: as fotos entram na ordem do painel, e
+a posição sem foto fica com o bloco. Em tela estreita, a primeira imagem vem
+antes do nome e as outras duas depois do painel de compra.
 
 ---
 

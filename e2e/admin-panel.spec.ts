@@ -30,12 +30,13 @@ test.describe("Painel Administrativo (Back Office)", () => {
     await expect(page.getByRole("link", { name: "Pedidos" })).toBeVisible();
 
     // 5. Valida tabela de produtos
-    await expect(page.getByText("Camiseta Básica")).toBeVisible();
-    await expect(page.getByRole("cell", { name: "Ativo" })).toBeVisible();
+    const row = page.getByRole("row", { name: /Camiseta Básica/ });
+    await expect(row).toBeVisible();
+    await expect(row.getByRole("cell", { name: "Ativo" })).toBeVisible();
 
     // Valida exibição dos chips de variantes e quantidade de estoque
-    await expect(page.getByRole("cell", { name: /P M G GG/ })).toBeVisible();
-    await expect(page.getByRole("cell", { name: "30" })).toBeVisible();
+    await expect(row.getByRole("cell", { name: /P M G GG/ })).toBeVisible();
+    await expect(row.getByRole("cell", { name: "30" })).toBeVisible();
   });
 
   test("gestão de pedidos e ciclo de vida de status no painel administrativo", async ({ page }) => {

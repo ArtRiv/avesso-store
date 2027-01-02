@@ -148,7 +148,7 @@ sem `Back office` até sair e entrar de novo.
 
 ---
 
-### FE-2 · `frontend` · Fotos de produto aparecem na loja
+### FE-2 · ✅ feito · Fotos de produto aparecem na loja
 
 Não saiu de comentário: saiu da conferência do código, e é a maior lacuna
 aberta. **Hoje dá para salvar URLs de imagem no painel e não ver nenhuma na
@@ -172,6 +172,22 @@ editor. A API guarda `imageUrls` como lista de strings e não hospeda nada.
 **Pronto quando.** Uma peça com foto mostra foto na home, no catálogo, na PDP,
 na sacola e na linha do pedido; uma peça sem foto continua exatamente como
 hoje, sem buraco no layout.
+
+**Feito. Falta só o que é do dono: escolher as fotos e colar as URLs no
+painel.** O que vale registrar:
+
+- **Onde as fotos moram.** O Supabase Storage público já é aceito sem
+  configurar nada. Outro host entra por `NEXT_PUBLIC_IMAGE_HOSTS`, no build. O
+  `next/image` derruba a página inteira com um host que não conhece, então a
+  loja confere antes: host fora da lista vira bloco de cor, e o painel avisa ao
+  lado da URL.
+- **Sacola e pedido não trazem `imageUrls`.** A foto vem de
+  `GET /products/{id}`, uma leitura por peça, com o cache curto do catálogo. Se
+  a leitura falha, fica o bloco de cor. O checkout também ganhou as fotos.
+- **A PDP usa as três primeiras.** A API aceita vinte; da quarta em diante elas
+  ficam salvas e não aparecem.
+- Home, catálogo e PDP passaram a caber em 375px, para a foto ter tamanho
+  certo no celular.
 
 ---
 

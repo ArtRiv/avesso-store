@@ -1,17 +1,18 @@
-import { ToneBlock } from "@/components/tone-block";
+import { PhotoBlock } from "@/components/photo-block";
 import { toneFor } from "@/lib/product-tone";
 
 /**
- * A piece's image. Until real photography exists this is the piece's tone with
- * its name in the corner — see ToneBlock and docs/design-system.md §4.
+ * A piece's image: its first photo, or its tone with the name in the corner
+ * when it has none — see PhotoBlock and docs/design-system.md §4.
  *
- * `imageUrls` on the API is a list of plain URLs and is empty for all twelve
- * products today. When it fills, the photo goes in this same box at this same
- * ratio and the label comes off.
+ * The photo carries no alt text because every place that draws this writes the
+ * piece's name right beside it, and a screen reader would say it twice.
  */
 export function ProductImage({
   slug,
   name,
+  imageUrls,
+  sizes,
   aspect,
   className,
   /** Off at thumbnail size — see ToneBlock. */
@@ -19,12 +20,19 @@ export function ProductImage({
 }: {
   slug: string;
   name: string;
+  /** As the API sends it. The first one is the cover. */
+  imageUrls: readonly string[] | undefined;
+  /** See PhotoBlock. */
+  sizes: string;
   aspect?: string;
   className?: string;
   showLabel?: boolean;
 }) {
   return (
-    <ToneBlock
+    <PhotoBlock
+      src={imageUrls?.[0]}
+      alt=""
+      sizes={sizes}
       tone={toneFor(slug)}
       label={showLabel ? name : undefined}
       aspect={aspect}

@@ -1,0 +1,137 @@
+import { test, expect, type Locator, type Page } from "@playwright/test";
+
+/**
+ * What a visitor sees of each storefront item, against the mock backend:
+ * `Camiseta Básica` has no photo, `Moletom Careca Preto` has three, and
+ * `Boné Aba Curva Preto` has one on a host the store does not accept.
+ */
+
+/** Stands in for the photo files, which exist nowhere. */
+async function servePhotos(page: Page) {
+  await page.route("**/_next/image?*", (route) =>
+    route.fulfill({
+      contentType: "image/svg+xml",
+      body: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 500">
+        <rect width="400" height="500" fill="#7d8a83"/>
+        <path d="M110 130l60-30h60l60 30 40 90-50 20v170H120V240l-50-20z" fill="#2a2724"/>
+      </svg>`,
+    }),
+  );
+}
+
+async function signIn(page: Page, email: string, next: string) {
+  await page.goto(`/entrar?next=${next}`);
+  await page.fill("#signin-email", email);
+  await page.fill("#signin-password", "correct horse battery staple");
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await page.waitForURL((url) => url.pathname === next);
+}
+
+async function expectLoaded(image: Locator) {
+  await expect
+    .poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth))
+    .toBeGreaterThan(0);
+}
+
+async function expectNoSidewaysScroll(page: Page) {
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth,
+    ),
+  ).toBeLessThanOrEqual(0);
+}
+
+test.describe("Fotos de produto", () => {
+  test("a foto entra no lugar do bloco de cor, no mesmo tamanho", async ({
+    page,
+  }) => {
+    await servePhotos(page);
+    await page.goto("/catalogo");
+
+    const tile = (name: string) =>
+      page.getByRole("main").getByRole("link", { name });
+    const photographed = tile("Moletom Careca Preto").locator("img");
+
+    await expectLoaded(photographed);
+    await expect(tile("Camiseta Básica").locator("img")).toHaveCount(0);
+
+    const box = async (name: string) =>
+      tile(name).locator("> div").first().boundingBox();
+    const withPhoto = await box("Moletom Careca Preto");
+    const without = await box("Camiseta Básica");
+
+    expect(withPhoto?.height).toBe(without?.height);
+    expect(withPhoto?.width).toBe(without?.width);
+  });
+
+  test("uma foto de host não aceito vira bloco de cor, sem derrubar a página", async ({
+    page,
+  }) => {
+    await page.goto("/produto/bone-aba-curva-preto");
+
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Boné Aba Curva Preto" }),
+    ).toBeVisible();
+    await expect(page.getByText("Boné Aba Curva Preto · frente")).toBeVisible();
+    await expect(page.getByRole("main").locator("img")).toHaveCount(0);
+  });
+
+  test("uma foto que não carrega vira bloco de cor", async ({ page }) => {
+    await page.route("**/_next/image?*", (route) =>
+      route.fulfill({ status: 404 }),
+    );
+    await page.goto("/produto/moletom-careca-preto");
+
+    await expect(page.getByText("Moletom Careca Preto · frente")).toBeVisible();
+    await expect(page.getByRole("main").locator("img")).toHaveCount(0);
+  });
+
+  test("a página da peça empilha três fotos, também no celular", async ({
+    page,
+  }) => {
+    await servePhotos(page);
+
+    for (const width of [1280, 375]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto("/produto/moletom-careca-preto");
+
+      for (const number of [1, 2, 3]) {
+        const photo = page.getByRole("img", {
+          name: `Moletom Careca Preto, foto ${number}`,
+        });
+
+        await photo.scrollIntoViewIfNeeded();
+        await expectLoaded(photo);
+      }
+
+      await expectNoSidewaysScroll(page);
+    }
+  });
+
+  test("a foto acompanha a peça na home, na sacola, no checkout e no painel", async ({
+    page,
+  }) => {
+    await servePhotos(page);
+    await page.goto("/");
+    await expect(
+      page.getByRole("link", { name: "Moletom Careca Preto" }).locator("img"),
+    ).toHaveCount(1);
+
+    await signIn(page, "operador@avesso.test", "/admin/produtos");
+    await expect(
+      page.getByRole("row", { name: /Moletom Careca Preto/ }).locator("img"),
+    ).toHaveCount(1);
+    await page.goto("/admin/pedidos/ord-1001");
+    await expect(page.getByRole("main").locator("img")).toHaveCount(1);
+
+    await page.request.post("/api/cart/items", {
+      data: { variantId: "var-moletom-p", quantity: 1 },
+    });
+    await page.goto("/sacola");
+    await expect(page.getByRole("main").locator("img")).toHaveCount(1);
+    await page.goto("/checkout");
+    await expect(page.getByRole("main").locator("img")).toHaveCount(1);
+
+    await page.request.delete("/api/cart/items/var-moletom-p");
+  });
+});

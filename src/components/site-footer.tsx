@@ -51,7 +51,10 @@ export async function SiteFooter() {
         </Column>
 
         <Column title="Contato">
-          <TextLink href={`mailto:${legal.contact.email}`} className="text-small">
+          <TextLink
+            href={`mailto:${legal.contact.email}`}
+            className="text-small wrap-anywhere"
+          >
             {legal.contact.email}
           </TextLink>
           <span className="text-small">{legal.contact.hours}</span>

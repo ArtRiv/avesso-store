@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 
 import { unwrap } from "@/lib/api/client";
 import { customerApi } from "@/lib/auth/session";
+import { readPhotos } from "@/lib/product-photos";
 import type { components } from "@/lib/api/schema";
 
 import { CheckoutHeader } from "./checkout-header";
@@ -28,12 +29,13 @@ type Cart = components["schemas"]["CartResponse"];
  */
 export default async function CheckoutPage() {
   const cart = await loadCart();
+  const photos = await readPhotos(cart.items.map((item) => item.product.id));
 
   return (
     <>
       <CheckoutHeader />
       <main className="flex flex-1 flex-col">
-        <CheckoutView initialCart={cart} />
+        <CheckoutView initialCart={cart} photos={photos} />
       </main>
     </>
   );

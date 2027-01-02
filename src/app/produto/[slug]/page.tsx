@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
+import { PhotoBlock } from "@/components/photo-block";
 import { ProductTile } from "@/components/product-tile";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { TextLink } from "@/components/text-link";
-import { ToneBlock } from "@/components/tone-block";
 import { formatBRL } from "@/lib/format";
 import { getProduct, listProducts, type Product } from "@/lib/catalog";
-import { toneFor } from "@/lib/product-tone";
+import { toneFor, type Tone } from "@/lib/product-tone";
 
 import { AddToBag } from "./add-to-bag";
 
@@ -62,7 +62,7 @@ export default async function ProductPage(
       <main className="flex flex-1 flex-col">
         <nav
           aria-label="Trilha"
-          className="type-meta border-b border-hairline px-24 py-6 text-muted"
+          className="type-meta border-b border-hairline px-6 py-6 text-muted md:px-12 lg:px-24"
         >
           <TextLink href="/catalogo">Catálogo</TextLink>
           {category ? (
@@ -77,21 +77,10 @@ export default async function ProductPage(
           <span className="text-ink">{product.name}</span>
         </nav>
 
-        <div className="grid grid-cols-[7fr_5fr] items-start gap-16 px-24 py-16">
-          {/* Three stacked images, not a carousel (§3). */}
-          <div className="flex flex-col gap-6">
-            <ToneBlock
-              tone={toneFor(product.slug)}
-              label={`${product.name} · frente`}
-            />
-            <ToneBlock tone="bone" label={`${product.name} · detalhe`} />
-            <ToneBlock
-              tone="ink-wash"
-              label={`${product.name} · peça vestida`}
-            />
-          </div>
+        <div className="grid grid-cols-1 items-start gap-x-16 gap-y-6 px-6 py-6 md:px-12 lg:grid-cols-[7fr_5fr] lg:px-24 lg:py-16">
+          <PhotoStack product={product} />
 
-          <div className="sticky top-24 flex flex-col gap-8">
+          <div className="flex flex-col gap-8 max-lg:order-2 max-lg:py-6 lg:sticky lg:top-24">
             <div className="flex flex-col gap-4">
               <h1 className="text-h1">{product.name}</h1>
               <p className="type-price">{formatBRL(product.priceCents)}</p>
@@ -111,11 +100,11 @@ export default async function ProductPage(
         </div>
 
         {related.length > 0 ? (
-          <section className="flex flex-col gap-8 px-24 pb-24">
+          <section className="flex flex-col gap-8 px-6 pb-24 md:px-12 lg:px-24">
             <h2 className="text-h2 border-b border-hairline pb-4">
               Você também pode gostar
             </h2>
-            <div className="grid grid-cols-4 gap-6">
+            <div className="grid grid-cols-2 gap-x-6 gap-y-12 lg:grid-cols-4">
               {related.map((item) => (
                 <ProductTile
                   key={item.id}
@@ -123,6 +112,8 @@ export default async function ProductPage(
                   name={item.name}
                   priceCents={item.priceCents}
                   stockQuantity={item.stockQuantity}
+                  imageUrls={item.imageUrls}
+                  sizes="(min-width: 1024px) 22vw, 50vw"
                   showBadge={false}
                 />
               ))}
@@ -133,6 +124,40 @@ export default async function ProductPage(
 
       <SiteFooter />
     </>
+  );
+}
+
+/**
+ * Three stacked images, not a carousel (§3).
+ *
+ * The stack is always three: the piece's photos fill it from the top, and a
+ * position with no photo keeps its tone block. On a phone the first image sits
+ * above the name and the button, and the other two come after them, so the
+ * price is not three screens away.
+ */
+function PhotoStack({ product }: { product: Product }) {
+  const positions: { caption: string; tone: Tone }[] = [
+    { caption: "frente", tone: toneFor(product.slug) },
+    { caption: "detalhe", tone: "bone" },
+    { caption: "peça vestida", tone: "ink-wash" },
+  ];
+
+  return (
+    <div className="flex flex-col gap-6 max-lg:contents">
+      {positions.map(({ caption, tone }, index) => (
+        <PhotoBlock
+          key={caption}
+          src={product.imageUrls[index]}
+          // The panel does not say what each photo shows, so neither does this.
+          alt={`${product.name}, foto ${index + 1}`}
+          sizes="(min-width: 1024px) 45vw, 100vw"
+          preload={index === 0}
+          tone={tone}
+          label={`${product.name} · ${caption}`}
+          className={index === 0 ? "max-lg:order-1" : "max-lg:order-3"}
+        />
+      ))}
+    </div>
   );
 }
 

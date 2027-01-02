@@ -66,6 +66,8 @@ export default async function HomePage() {
                 name={product.name}
                 priceCents={product.priceCents}
                 stockQuantity={product.stockQuantity}
+                imageUrls={product.imageUrls}
+                sizes="(min-width: 1024px) 30vw, (min-width: 640px) 50vw, 100vw"
               />
             ))}
           </div>

@@ -16,7 +16,7 @@ export async function EmptyBag() {
   ]);
 
   return (
-    <section className="flex flex-col items-center gap-16 p-24 text-center">
+    <section className="flex flex-col items-center gap-16 px-6 py-16 text-center md:px-12 lg:p-24">
       <div className="flex flex-col items-center gap-6">
         <h1 className="text-h1">Sua sacola está vazia</h1>
 
@@ -29,7 +29,7 @@ export async function EmptyBag() {
         </Button>
       </div>
 
-      <div className="grid w-full grid-cols-3 gap-6 text-left">
+      <div className="grid w-full grid-cols-1 gap-x-6 gap-y-12 text-left sm:grid-cols-2 lg:grid-cols-3">
         {featured.map((product) => (
           <ProductTile
             key={product.id}
@@ -37,6 +37,8 @@ export async function EmptyBag() {
             name={product.name}
             priceCents={product.priceCents}
             stockQuantity={product.stockQuantity}
+            imageUrls={product.imageUrls}
+            sizes="(min-width: 1024px) 30vw, (min-width: 640px) 50vw, 100vw"
             showBadge={false}
           />
         ))}

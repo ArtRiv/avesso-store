@@ -9,10 +9,10 @@ import { Badge } from "@/components/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ToneBlock } from "@/components/tone-block";
+import { ProductImage } from "@/components/product-image";
 import { cn } from "@/lib/utils";
 import { formatBRL, formatEta, formatPostalCode } from "@/lib/format";
-import { toneFor } from "@/lib/product-tone";
+import type { ProductPhotos } from "@/lib/product-photos";
 import type { components } from "@/lib/api/schema";
 
 type Cart = components["schemas"]["CartResponse"];
@@ -42,7 +42,13 @@ const EMPTY_ADDRESS: Address = {
 /** `01310-200` — eight digits and the hyphen this field inserts. */
 const CEP_LENGTH = 9;
 
-export function CheckoutView({ initialCart }: { initialCart: Cart }) {
+export function CheckoutView({
+  initialCart,
+  photos = {},
+}: {
+  initialCart: Cart;
+  photos?: ProductPhotos;
+}) {
   const router = useRouter();
   const numberInputRef = useRef<HTMLInputElement>(null);
 
@@ -455,10 +461,20 @@ export function CheckoutView({ initialCart }: { initialCart: Cart }) {
             {conflict ? (
               <>
                 {removed.map((item) => (
-                  <ConflictRow key={item.variantId} item={item} gone />
+                  <ConflictRow
+                    key={item.variantId}
+                    item={item}
+                    imageUrls={photos[item.product.id]}
+                    gone
+                  />
                 ))}
                 {cart.items.map((item) => (
-                  <ConflictRow key={item.variantId} item={item} gone={false} />
+                  <ConflictRow
+                    key={item.variantId}
+                    item={item}
+                    imageUrls={photos[item.product.id]}
+                    gone={false}
+                  />
                 ))}
               </>
             ) : (
@@ -500,6 +516,7 @@ export function CheckoutView({ initialCart }: { initialCart: Cart }) {
 
       <OrderSummary
         cart={cart}
+        photos={photos}
         conflict={conflict}
         removed={removed}
         emptied={emptied}
@@ -802,11 +819,23 @@ function CompactRow({ item }: { item: CartItem }) {
  * Linha de conflito de estoque. Itens removidos são exibidos tachados e com
  * badge indicando esgotamento, permitindo ao usuário entender a alteração no total.
  */
-function ConflictRow({ item, gone }: { item: CartItem; gone: boolean }) {
+function ConflictRow({
+  item,
+  imageUrls,
+  gone,
+}: {
+  item: CartItem;
+  imageUrls: readonly string[] | undefined;
+  gone: boolean;
+}) {
   return (
     <div className="grid grid-cols-[64px_1fr_160px_120px] items-center gap-6 border-b border-hairline py-5">
-      <ToneBlock
-        tone={toneFor(item.product.slug)}
+      <ProductImage
+        slug={item.product.slug}
+        name={item.product.name}
+        imageUrls={imageUrls}
+        sizes="64px"
+        showLabel={false}
         className={cn("w-16", gone && "grayscale")}
       />
 
@@ -941,6 +970,7 @@ function CheckoutButton({
  */
 function OrderSummary({
   cart,
+  photos,
   conflict,
   removed,
   emptied,
@@ -949,6 +979,7 @@ function OrderSummary({
   previousTotalCents,
 }: {
   cart: Cart;
+  photos: ProductPhotos;
   conflict: boolean;
   removed: CartItem[];
   emptied: boolean;
@@ -981,7 +1012,14 @@ function OrderSummary({
               key={item.variantId}
               className="grid grid-cols-[64px_1fr_auto] items-center gap-4"
             >
-              <ToneBlock tone={toneFor(item.product.slug)} className="w-16" />
+              <ProductImage
+                slug={item.product.slug}
+                name={item.product.name}
+                imageUrls={photos[item.product.id]}
+                sizes="64px"
+                showLabel={false}
+                className="w-16"
+              />
 
               <div className="flex flex-col gap-1">
                 <span className="text-small">{item.product.name}</span>

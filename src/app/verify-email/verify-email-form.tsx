@@ -78,6 +78,7 @@ export function VerifyEmailForm({ token }: { token: string | null }) {
   if (state.step === "done") {
     return (
       <AuthPanel
+        takeFocus
         title="E-mail confirmado"
         note="Sua conta está pronta. Agora você pode entrar e montar sua sacola."
       >
@@ -91,6 +92,7 @@ export function VerifyEmailForm({ token }: { token: string | null }) {
   if (state.step === "resent") {
     return (
       <AuthPanel
+        takeFocus
         title="Link enviado"
         note="Se houver uma conta com esse e-mail, o novo link de confirmação chega em instantes. Ele vale por 24 horas."
       >
@@ -102,7 +104,11 @@ export function VerifyEmailForm({ token }: { token: string | null }) {
   }
 
   return (
-    <AuthPanel title="Não foi possível confirmar" note={state.message}>
+    <AuthPanel
+      takeFocus={token !== null}
+      title="Não foi possível confirmar"
+      note={state.message}
+    >
       <ResendForm onSent={() => setState({ step: "resent" })} />
     </AuthPanel>
   );
@@ -145,9 +151,7 @@ function ResendForm({ onSent }: { onSent: () => void }) {
       }}
     >
       <div className="flex flex-col gap-2">
-        <Label htmlFor="resend-email" className={error ? "text-clay" : ""}>
-          E-mail
-        </Label>
+        <Label htmlFor="resend-email">E-mail</Label>
         <Input
           id="resend-email"
           type="email"
@@ -155,10 +159,14 @@ function ResendForm({ onSent }: { onSent: () => void }) {
           autoComplete="email"
           placeholder="seu@email.com.br"
           value={email}
-          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? "resend-error" : undefined}
           onChange={(event) => setEmail(event.target.value)}
         />
-        {error ? <p className="text-small text-clay">{error}</p> : null}
+        {error ? (
+          <p id="resend-error" role="alert" className="text-small text-clay">
+            {error}
+          </p>
+        ) : null}
       </div>
 
       <Button type="submit" disabled={sending}>

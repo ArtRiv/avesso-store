@@ -69,9 +69,10 @@ export function SignInForm({
             id="signin-email"
             type="email"
             required
-            autoComplete="email"
+            autoComplete="username"
             placeholder="seu@email.com.br"
             value={email}
+            aria-describedby={error ? "signin-error" : undefined}
             onChange={(event) => setEmail(event.target.value)}
           />
         </div>
@@ -86,6 +87,7 @@ export function SignInForm({
             className="font-mono"
             placeholder="••••••••"
             value={password}
+            aria-describedby={error ? "signin-error" : undefined}
             onChange={(event) => setPassword(event.target.value)}
           />
         </div>
@@ -94,7 +96,7 @@ export function SignInForm({
             to, so that nothing here can be used to discover which addresses
             have accounts, and the copy keeps that promise. */}
         {error ? (
-          <p role="alert" className="text-small text-clay">
+          <p id="signin-error" role="alert" className="text-small text-clay">
             {error}
           </p>
         ) : null}
@@ -109,7 +111,7 @@ export function SignInForm({
         </Button>
       </div>
 
-      <TextButton className="text-small self-start text-muted" onClick={onForgotPassword}>
+      <TextButton className="text-small self-start py-1 text-muted" onClick={onForgotPassword}>
         Esqueci minha senha
       </TextButton>
     </form>

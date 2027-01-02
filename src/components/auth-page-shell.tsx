@@ -1,6 +1,4 @@
-import Link from "next/link";
-
-import { StoreLogo } from "@/components/store-logo";
+import { PlainHeader } from "@/components/plain-header";
 
 /**
  * Estrutura de layout para páginas de fluxo de autenticação e e-mail
@@ -11,19 +9,12 @@ import { StoreLogo } from "@/components/store-logo";
 export function AuthPageShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-full flex-col">
-      <header className="flex h-20 items-center border-b border-hairline px-24">
-        <Link
-          href="/"
-          className="flex items-center hover:text-rust focus-visible:outline-offset-4"
-        >
-          <StoreLogo />
-        </Link>
-      </header>
+      <PlainHeader />
 
       <main
         id="conteudo"
         tabIndex={-1}
-        className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col px-24 py-24"
+        className="flex flex-1 flex-col items-center px-6 py-12 md:py-24"
       >
         <div className="w-full max-w-[480px]">{children}</div>
       </main>

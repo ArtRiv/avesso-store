@@ -87,3 +87,33 @@ test("o cabeçalho se navega no celular e no tablet", async ({ page }) => {
     await expect(page.getByRole("dialog")).toHaveCount(0);
   }
 });
+
+test("entrar com erro liga a mensagem aos campos, e trocar de painel leva o foco", async ({
+  page,
+}) => {
+  await page.route("**/api/auth/login", (route) =>
+    route.fulfill({
+      status: 401,
+      contentType: "application/problem+json",
+      body: JSON.stringify({ status: 401, title: "Unauthorized" }),
+    }),
+  );
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/entrar");
+  await page.fill("#signin-email", "cliente@avesso.test");
+  await page.fill("#signin-password", "senha errada");
+  await page.getByRole("button", { name: "Entrar" }).click();
+
+  const message = await page.locator("form [role=alert]").innerText();
+
+  await expect(page.getByLabel("Senha")).toHaveAccessibleDescription(message);
+  // The password manager finds the pair by these two.
+  await expect(page.getByLabel("E-mail")).toHaveAttribute("autocomplete", "username");
+  await expect(page.getByLabel("Senha")).toHaveAttribute(
+    "autocomplete",
+    "current-password",
+  );
+
+  await page.getByRole("button", { name: "Esqueci minha senha" }).click();
+  await expect(page.getByRole("heading", { name: "Redefinir senha" })).toBeFocused();
+});

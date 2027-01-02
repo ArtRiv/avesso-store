@@ -138,6 +138,8 @@ export function AddToBag({
         ) : null}
 
         <AuthPanel
+          heading="h2"
+          takeFocus
           title="Entre para montar sua sacola"
           note={
             selected && sized

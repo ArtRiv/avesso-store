@@ -179,6 +179,9 @@ Título `Entre para montar sua sacola`, nota "A peça e o tamanho P ficam
 guardados. Você continua nesta página.", campos e-mail/senha, `Entrar`
 primário, `Criar conta` secundário, `Esqueci minha senha` em link.
 A página **não navega**.
+O mesmo painel, com até 480px e centralizado, é o corpo de `/entrar`,
+`/criar-conta`, `/reset-password` e `/verify-email`. Quando um painel toma o
+lugar de outro, o foco vai para o título novo.
 
 **06 — Sacola**: linhas separadas por fio (imagem 4:5 pequena, nome,
 `Tamanho X · Remover`, preço unitário, stepper `− N +`, total à direita;

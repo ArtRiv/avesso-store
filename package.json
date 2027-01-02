@@ -9,6 +9,7 @@
     "build": "next build",
     "start": "next start -p 5173",
     "lint": "eslint",
+    "typecheck": "next typegen && tsc --noEmit",
     "api:types": "node --env-file-if-exists=.env.local scripts/api-types.mjs",
     "test": "vitest run",
     "test:watch": "vitest",

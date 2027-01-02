@@ -54,6 +54,7 @@ próxima sessão e o mesmo acidente.
 
 ```bash
 pnpm lint
+pnpm typecheck
 pnpm test
 pnpm build
 pnpm test:e2e   # Playwright against a mock backend; touches no database

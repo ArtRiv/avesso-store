@@ -5,6 +5,7 @@ import { unwrap } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
 import { badRequest, errorResponse } from "@/lib/auth/api-response";
 import { customerApi } from "@/lib/auth/session";
+import { MAX_PER_SIZE } from "@/lib/bag-limit";
 import type { components } from "@/lib/api/schema";
 
 /**
@@ -17,8 +18,6 @@ const COPY = {
   400: "Quantidade inválida.",
   404: "Esta peça não está mais na sacola.",
 } as const;
-
-const MAX_QUANTITY = 999;
 
 /** Set the line to an absolute quantity. Zero is `DELETE`, not a quantity. */
 export async function PATCH(
@@ -41,7 +40,7 @@ export async function PATCH(
     typeof quantity !== "number" ||
     !Number.isInteger(quantity) ||
     quantity < 1 ||
-    quantity > MAX_QUANTITY
+    quantity > MAX_PER_SIZE
   ) {
     return badRequest(COPY[400]);
   }

@@ -9,6 +9,7 @@ import { TrashIcon } from "@/components/admin-icons";
 import { ProductImage } from "@/components/product-image";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { MAX_PER_SIZE, MAX_PER_SIZE_MESSAGE } from "@/lib/bag-limit";
 import { formatBRL } from "@/lib/format";
 import type { ProductPhotos } from "@/lib/product-photos";
 import type { components } from "@/lib/api/schema";
@@ -279,7 +280,7 @@ function CartRow({
 
       <Stepper
         quantity={quantity}
-        max={variant.stockQuantity}
+        max={Math.min(variant.stockQuantity, MAX_PER_SIZE)}
         busy={busy}
         removeLabel={`Tirar ${product.name}, tamanho ${variant.label}, da sacola`}
         onChange={(next) => onSetQuantity(variantId, next)}
@@ -308,13 +309,24 @@ function LineNote({ item }: { item: CartItem }) {
         ? "Este tamanho esgotou. Remova para finalizar o pedido."
         : item.variant.stockQuantity < item.quantity
           ? `Restam ${item.variant.stockQuantity} neste tamanho. Ajuste a quantidade para finalizar.`
-          : null;
+          : item.quantity >= MAX_PER_SIZE
+            ? MAX_PER_SIZE_MESSAGE
+            : null;
 
   if (!note) {
     return null;
   }
 
-  return <p className="text-small text-clay">{note}</p>;
+  return (
+    <p
+      className={cn(
+        "text-small",
+        note === MAX_PER_SIZE_MESSAGE ? "text-muted" : "text-clay",
+      )}
+    >
+      {note}
+    </p>
+  );
 }
 
 /**

@@ -158,3 +158,19 @@ describe("Esvaziar sacola", () => {
     expect(screen.getByText("Moletom")).toBeInTheDocument();
   });
 });
+
+it("stops at the most of one size a bag holds, and says so", async () => {
+  const user = userEvent.setup();
+  const most = line("v-muito", "Meia", 999);
+  most.variant.stockQuantity = 5000;
+
+  render(<CartView initialCart={cartOf(most)} photos={{}} />);
+  const more = screen.getByRole("button", { name: "Aumentar a quantidade" });
+  await user.click(more);
+
+  expect(more).toHaveAttribute("aria-disabled", "true");
+  expect(fetchMock).not.toHaveBeenCalled();
+  expect(
+    screen.getByText("A sacola aceita até 999 unidades de cada tamanho."),
+  ).toBeInTheDocument();
+});

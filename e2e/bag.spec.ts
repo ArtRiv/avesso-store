@@ -75,3 +75,18 @@ test("um token que a API recusa é renovado sem a página falhar", async ({
   await page.getByRole("link", { name: "Ir para o checkout" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Finalizar pedido" })).toBeVisible();
 });
+
+test("no limite de unidades, o + para e a linha diz por quê", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await bagWith(page, ["var-m"]);
+  await page.request.patch("/api/cart/items/var-m", { data: { quantity: 999 } });
+  await page.reload();
+
+  await expect(page.getByRole("button", { name: "Aumentar a quantidade" })).toBeDisabled();
+  await expect(page.getByText("A sacola aceita até 999 unidades de cada tamanho.")).toBeVisible();
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+  ).toBeLessThanOrEqual(0);
+
+  await page.request.delete("/api/cart/items/var-m");
+});

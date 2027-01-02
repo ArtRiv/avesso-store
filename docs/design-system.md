@@ -188,7 +188,8 @@ lugar de outro, o foco vai para o título novo.
 
 **06 — Sacola**: linhas separadas por fio (imagem 4:5 pequena, nome,
 `Tamanho X · Remover`, preço unitário, stepper `− N +`, total à direita;
-com uma unidade, o `−` é a lixeira e tira a linha) ·
+com uma unidade, o `−` é a lixeira e tira a linha; com 999, o `+` para e a
+linha diz que a sacola aceita até 999 unidades de cada tamanho) ·
 resumo sticky com Subtotal / Frete "calculado no checkout" / Total ·
 `Esvaziar sacola`, que pergunta ali mesmo antes de tirar tudo, sem modal ·
 nota em muted: "O estoque não é reservado. A peça sai da sacola se acabar

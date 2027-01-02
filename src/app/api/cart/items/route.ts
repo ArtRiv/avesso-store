@@ -5,6 +5,7 @@ import { unwrap } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
 import { badRequest, errorResponse } from "@/lib/auth/api-response";
 import { customerApi } from "@/lib/auth/session";
+import { MAX_PER_SIZE_MESSAGE } from "@/lib/bag-limit";
 
 /**
  * Adiciona uma peça à sacola de compras.
@@ -16,7 +17,7 @@ const COPY = {
   400: "Não foi possível adicionar. Confira a quantidade.",
   404: "Este tamanho não está mais disponível.",
   // The only conflict here is the limit per size. Stock is checked at checkout.
-  409: "A sacola aceita até 999 unidades de cada tamanho.",
+  409: MAX_PER_SIZE_MESSAGE,
 } as const;
 
 export async function POST(request: NextRequest) {

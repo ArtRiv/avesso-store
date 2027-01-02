@@ -228,6 +228,11 @@ nada foi cobrado. Se o processador já tem o pagamento, a página volta a
 e ainda pode ser paga, uma frase diz isso no lugar do formulário, com a data em
 que outra será aceita, se houver, e o e-mail da loja.
 
+*A caminho*: o h1 vira `Seu pedido está a caminho`, com o `Código de rastreio` e
+`Acompanhar a entrega` quando existem. Entregue, cancelado e reembolsado também
+têm h1 próprio: `Pedido entregue`, `Pedido cancelado`, `Pedido reembolsado`.
+No PIX, o celular mostra o código Copia e Cola antes do QR Code.
+
 **10 — Conflito de estoque** (no celular, badge e preço descem para baixo do
 nome): item removido marcado em clay com nome e
 preço riscados e `filter:grayscale(1)` · banner no topo do resumo com

@@ -290,7 +290,7 @@ describe("OrderView with PIX payment", () => {
     expect(writeTextMock).toHaveBeenCalledWith(
       "00020126360014BR.GOV.BCB.PIX0114TESTE1234567890",
     );
-    expect(screen.getByRole("button", { name: "Copiado!" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Copiado" })).toBeInTheDocument();
   });
 
   it("renders Paid state when order is PAID", () => {
@@ -304,5 +304,47 @@ describe("OrderView with PIX payment", () => {
 
     expect(screen.getAllByText("Pago")).toHaveLength(2);
     expect(screen.queryByText("Pagamento via PIX")).not.toBeInTheDocument();
+  });
+});
+
+describe("where the order is", () => {
+  const shipped: Order = {
+    ...mockPixOrder,
+    status: "SHIPPED",
+    trackingCode: "BR123456789BR",
+    trackingUrl: "https://rastreamento.correios.com.br/BR123456789BR",
+  };
+  const show = (order: Order) =>
+    render(<OrderView initialOrder={order} cancelledAtProvider={false} paymentMethods={null} />);
+
+  it("shows the code and the page of a shipped order", () => {
+    show(shipped);
+
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
+      "Seu pedido está a caminho",
+    );
+    expect(screen.getByText("BR123456789BR")).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Acompanhar a entrega" }),
+    ).toHaveAttribute("href", shipped.trackingUrl);
+  });
+
+  it("says when a shipment has no code", () => {
+    show({ ...shipped, trackingCode: null, trackingUrl: null });
+
+    expect(
+      screen.getByText("Esta entrega não tem código de rastreio."),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Acompanhar a entrega" })).toBeNull();
+  });
+
+  it.each([
+    ["DELIVERED", "Pedido entregue"],
+    ["CANCELLED", "Pedido cancelado"],
+    ["REFUNDED", "Pedido reembolsado"],
+  ] as const)("names a %s order", (status, heading) => {
+    show({ ...shipped, status });
+
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(heading);
   });
 });

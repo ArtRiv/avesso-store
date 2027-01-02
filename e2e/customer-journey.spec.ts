@@ -103,11 +103,11 @@ test.describe("Jornada Completa do Cliente", () => {
     const pixPayloadInput = page.locator('input[readonly][value*="br.gov.bcb.pix"]');
     await expect(pixPayloadInput).toBeVisible();
 
-    // Valida botão "Copiar código PIX" e feedback "Copiado!"
+    // Valida botão "Copiar código PIX" e feedback "Copiado"
     const copyButton = page.getByRole("button", { name: /Copiar código PIX/i });
     await expect(copyButton).toBeVisible();
     await copyButton.click();
-    await expect(page.getByRole("button", { name: "Copiado!" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Copiado" })).toBeVisible();
 
     // Valida botão de verificação
     await expect(page.getByRole("button", { name: /Já fiz o pagamento \(verificar\)/i })).toBeVisible();

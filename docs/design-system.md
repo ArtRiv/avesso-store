@@ -170,8 +170,10 @@ primário, `Criar conta` secundário, `Esqueci minha senha` em link.
 A página **não navega**.
 
 **06 — Sacola**: linhas separadas por fio (imagem 4:5 pequena, nome,
-`Tamanho X · Remover`, preço unitário, stepper `− N +`, total à direita) ·
+`Tamanho X · Remover`, preço unitário, stepper `− N +`, total à direita;
+com uma unidade, o `−` é a lixeira e tira a linha) ·
 resumo sticky com Subtotal / Frete "calculado no checkout" / Total ·
+`Esvaziar sacola`, que pergunta ali mesmo antes de tirar tudo, sem modal ·
 nota em muted: "O estoque não é reservado. A peça sai da sacola se acabar
 antes do pagamento."
 

@@ -55,7 +55,9 @@ export async function SiteFooter() {
             href={`mailto:${legal.contact.email}`}
             className="text-small wrap-anywhere"
           >
-            {legal.contact.email}
+            {/* Too long for half a phone, so it breaks after the @. */}
+            {legal.contact.email.split("@")[0]}@<wbr />
+            {legal.contact.email.split("@")[1]}
           </TextLink>
           <span className="text-small">{legal.contact.hours}</span>
           <span className="text-small">

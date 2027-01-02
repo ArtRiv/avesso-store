@@ -135,3 +135,56 @@ test.describe("Fotos de produto", () => {
     await page.request.delete("/api/cart/items/var-moletom-p");
   });
 });
+
+test.describe("Sacola", () => {
+  test("a lixeira tira a última unidade, e esvaziar pede confirmação", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 800 });
+    await signIn(page, "cliente@avesso.test", "/sacola");
+
+    for (const [variantId, quantity] of [
+      ["var-m", 2],
+      ["var-moletom-p", 1],
+      ["var-bone", 1],
+    ] as const) {
+      await page.request.post("/api/cart/items", {
+        data: { variantId, quantity },
+      });
+    }
+
+    await page.reload();
+    await expect(page.getByText("4 peças", { exact: true })).toBeVisible();
+    await expectNoSidewaysScroll(page);
+
+    // One unit: the trash can. Two: still the minus, until it gets to one.
+    await page
+      .getByRole("button", { name: "Tirar Boné Aba Curva Preto" })
+      .click();
+    await expect(page.getByText("3 peças", { exact: true })).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: "Boné Aba Curva Preto" }),
+    ).toHaveCount(0);
+
+    await page.getByRole("button", { name: "Diminuir a quantidade" }).click();
+    await expect(
+      page.getByRole("button", { name: "Tirar Camiseta Básica" }),
+    ).toBeFocused();
+
+    // By keyboard: the question opens on the answer that changes nothing.
+    await page.getByRole("button", { name: "Esvaziar sacola" }).press("Enter");
+    await expect(page.getByText("Tirar as 2 peças da sacola?")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Manter" })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(
+      page.getByRole("button", { name: "Esvaziar sacola" }),
+    ).toBeFocused();
+
+    await page.keyboard.press("Enter");
+    await page.getByRole("button", { name: "Esvaziar", exact: true }).click();
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Sua sacola está vazia" }),
+    ).toBeVisible();
+    await expectNoSidewaysScroll(page);
+  });
+});

@@ -191,7 +191,7 @@ painel.** O que vale registrar:
 
 ---
 
-### FE-3 · `frontend` · Sacola: a lixeira no lugar do `−`, e esvaziar
+### FE-3 · ✅ feito · Sacola: a lixeira no lugar do `−`, e esvaziar
 
 > "quando só tem uma únidade do item eu imaginei que o - fosse excluir o item
 > da minha sacola, é o que geralmente acontece. Então ao invés de desabilitar o
@@ -211,6 +211,12 @@ esvaziar é destrutivo e não tem desfazer.
 
 **Arquivos.** `src/app/sacola/cart-view.tsx`, `src/components/admin-icons.tsx`
 já tem o `TrashIcon` — reuse, não redesenhe.
+
+**Feito, com um desvio.** As remoções do `Esvaziar sacola` vão **uma depois da
+outra**, e não em paralelo: a resposta de cada uma traz a sacola inteira, então
+a última é o estado certo, e uma falha no meio deixa na tela exatamente o que
+sobrou. A confirmação aparece no próprio resumo, com o foco em `Manter`. A
+sacola e a sacola vazia passaram a caber em 375px.
 
 ---
 

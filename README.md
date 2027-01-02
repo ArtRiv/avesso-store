@@ -34,6 +34,7 @@ pnpm install
 cp .env.example .env.local
 
 # 3. Sincronizar tipos com a API (OpenAPI)
+# lê o openapi.json da main do commerce-core; OPENAPI_SOURCE aponta para outro arquivo ou URL
 pnpm api:types
 
 # 4. Iniciar em desenvolvimento

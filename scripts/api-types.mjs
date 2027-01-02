@@ -8,23 +8,18 @@
  *
  *   pnpm api:types
  *
- * Checks for the local sibling `../commerce-core/openapi.json` first, then
- * OPENAPI_SOURCE / API_URL, and finally falls back to the deployed Render URL.
+ * Reads the contract on commerce-core's main branch. To use another one, such
+ * as a change not merged yet, set OPENAPI_SOURCE to a local file or a URL:
+ *
+ *   OPENAPI_SOURCE=../commerce-core/openapi.json pnpm api:types
  */
 
 import { execFileSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
-import { resolve } from 'node:path';
 
-const LOCAL_OPENAPI = resolve(process.cwd(), '../commerce-core/openapi.json');
-const API_URL = process.env.API_URL;
+import { openApiSource } from './openapi-source.mjs';
+
 const OUT = 'src/lib/api/schema.d.ts';
-
-const source =
-  process.env.OPENAPI_SOURCE ??
-  (existsSync(LOCAL_OPENAPI)
-    ? LOCAL_OPENAPI
-    : `${(API_URL ?? 'https://commerce-core-kvlg.onrender.com').replace(/\/$/, '')}/docs-json`);
+const source = openApiSource(process.env);
 
 console.log(`Generating ${OUT} from ${source}`);
 

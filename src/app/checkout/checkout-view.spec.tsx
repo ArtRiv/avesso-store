@@ -462,7 +462,11 @@ describe("CheckoutView", () => {
   });
 
   /** Fills the form and presses the finish button, with the API answering as given. */
-  async function placeOrderAgainst(orderStatus: number, cartAfter: Cart) {
+  async function placeOrderAgainst(
+    orderStatus: number | "a dropped connection",
+    cartAfter: Cart = mockCart,
+    refreshStatus = 200,
+  ) {
     const user = userEvent.setup();
     const reply = (status: number, body: unknown) =>
       Promise.resolve(new Response(JSON.stringify(body), { status }));
@@ -472,7 +476,14 @@ describe("CheckoutView", () => {
         return reply(200, { street: "Avenida Paulista", city: "São Paulo", state: "SP" });
       }
       if (url.includes("/api/shipping/quote")) return reply(200, mockQuoteResponse);
-      if (url === "/api/orders") return reply(orderStatus, { error: "x" });
+      if (url === "/api/orders") {
+        return orderStatus === "a dropped connection"
+          ? Promise.reject(new TypeError("Failed to fetch"))
+          : reply(orderStatus, { error: "x" });
+      }
+      if (url === "/api/auth/refresh") {
+        return reply(refreshStatus, { error: "Tente em instantes." });
+      }
 
       return reply(200, cartAfter);
     });
@@ -490,6 +501,8 @@ describe("CheckoutView", () => {
 
   it.each([
     ["a 504", 504, mockCart],
+    ["a 502", 502, mockCart],
+    ["a dropped connection", "a dropped connection" as const, mockCart],
     [
       "a 409 that finds the sacola empty with no line to blame",
       409,
@@ -515,4 +528,18 @@ describe("CheckoutView", () => {
       expect(refreshMock).not.toHaveBeenCalled();
     },
   );
+
+  it.each([
+    ["the session could not be renewed", 401, 502],
+    ["the API refused the order", 503, 200],
+  ])("still offers to finish when %s", async (_, orderStatus, refreshStatus) => {
+    await placeOrderAgainst(orderStatus, mockCart, refreshStatus);
+
+    expect(await screen.findByRole("alert")).not.toHaveTextContent(
+      "O pedido pode ter sido criado",
+    );
+    expect(
+      screen.getByRole("button", { name: /finalizar pedido/i }),
+    ).toBeEnabled();
+  });
 });

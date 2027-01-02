@@ -39,4 +39,20 @@ describe("apiFetch when the token cannot be renewed", () => {
     }
     expect(fetch).toHaveBeenCalledTimes(3);
   });
+
+  it("answers for the refresh when its connection drops", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (path: string) => {
+        if (path === "/api/auth/refresh") throw new TypeError("Failed to fetch");
+
+        return new Response(null, { status: 401 });
+      }),
+    );
+
+    const response = await apiFetch("/api/orders");
+
+    expect(response.status).toBe(503);
+    expect(renewalFailed(response)).toBe(true);
+  });
 });

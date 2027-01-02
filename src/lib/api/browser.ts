@@ -23,8 +23,13 @@
  */
 let inFlightRefresh: Promise<Response> | null = null;
 
+const NO_CONNECTION = "Não conseguimos falar com o servidor. Tente de novo.";
+
 function refreshOnce(): Promise<Response> {
   inFlightRefresh ??= fetch("/api/auth/refresh", { method: "POST" })
+    // A lost connection is an answer too: thrown, it would look to the caller
+    // like its own call failing halfway.
+    .catch(() => Response.json({ error: NO_CONNECTION }, { status: 503 }))
     .finally(() => {
       inFlightRefresh = null;
     });

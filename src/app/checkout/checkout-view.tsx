@@ -326,8 +326,12 @@ export function CheckoutView({
         return;
       }
 
-      // The time ran out, which does not say the order was not made.
-      if (response.status === 504 && !renewalFailed(response)) {
+      // The answer was lost or came too late, which does not say the order was
+      // not made.
+      if (
+        (response.status === 502 || response.status === 504) &&
+        !renewalFailed(response)
+      ) {
         setOrderMayExist(true);
 
         return;
@@ -366,7 +370,8 @@ export function CheckoutView({
         return;
       }
 
-      setPlaceError("Não conseguimos falar com o servidor. Tente de novo.");
+      // The connection dropped, perhaps after the order went through.
+      setOrderMayExist(true);
     } finally {
       // Left true while the browser is on its way out, so the button cannot be
       // pressed a second time against a cart that no longer exists.

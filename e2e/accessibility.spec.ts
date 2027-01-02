@@ -1,4 +1,7 @@
+import { createRequire } from "node:module";
+
 import { expect, test, type Page } from "@playwright/test";
+import type axe from "axe-core";
 
 /** What a keyboard and a screen reader get from every screen. */
 
@@ -116,4 +119,95 @@ test("entrar com erro liga a mensagem aos campos, e trocar de painel leva o foco
 
   await page.getByRole("button", { name: "Esqueci minha senha" }).click();
   await expect(page.getByRole("heading", { name: "Redefinir senha" })).toBeFocused();
+});
+
+const AXE = createRequire(__filename).resolve("axe-core/axe.min.js");
+
+/** Nothing wider than the screen, and nothing axe calls serious. */
+async function expectSound(page: Page, path: string, width: number) {
+  await page.setViewportSize({ width, height: 800 });
+  await page.goto(path);
+  await expect(page.locator("h1").first()).toBeVisible();
+  await page.addScriptTag({ path: AXE });
+
+  const found = await page.evaluate(async () => {
+    const { violations } = await (
+      window as unknown as { axe: typeof axe }
+    ).axe.run(
+      // A sold-out piece is faded on purpose; its name below is not.
+      { exclude: [".grayscale", "nextjs-portal"] },
+      { runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"] },
+    );
+
+    return {
+      overflow:
+        document.documentElement.scrollWidth -
+        document.documentElement.clientWidth,
+      problems: violations
+        .filter(({ impact }) => impact === "serious" || impact === "critical")
+        .flatMap(({ id, nodes }) => nodes.map((node) => `${id}: ${node.html}`)),
+    };
+  });
+
+  expect(found, `${path} a ${width}px`).toEqual({ overflow: 0, problems: [] });
+}
+
+const WIDTHS = [375, 768, 1280];
+
+test.describe("Nada sobra na largura nem falha no axe", () => {
+  // Reduced motion, so that no colour is measured halfway through a fade.
+  test.use({ contextOptions: { reducedMotion: "reduce" } });
+  test.setTimeout(180_000);
+
+  test("loja, sem entrar", async ({ page }) => {
+    for (const path of [
+      "/",
+      "/catalogo",
+      "/catalogo?busca=nada",
+      "/produto/camiseta-basica",
+      "/entrar",
+      "/criar-conta",
+      "/reset-password?token=abc",
+      "/privacidade",
+      "/nao-existe",
+    ]) {
+      for (const width of WIDTHS) {
+        await expectSound(page, path, width);
+      }
+    }
+  });
+
+  test("loja, com a conta", async ({ page }) => {
+    await signIn(page, "cliente@avesso.test");
+    await page.request.post("/api/cart/items", {
+      data: { variantId: "var-m", quantity: 1 },
+    });
+
+    for (const path of ["/sacola", "/checkout", "/minha-conta/pedidos"]) {
+      for (const width of WIDTHS) {
+        await expectSound(page, path, width);
+      }
+    }
+
+    await page.request.delete("/api/cart/items/var-m");
+  });
+
+  test("painel", async ({ page }) => {
+    await signIn(page, "dona@avesso.test");
+
+    for (const path of [
+      "/admin/produtos",
+      "/admin/produtos/novo",
+      "/admin/produtos/camiseta-basica",
+      "/admin/categorias",
+      "/admin/pedidos",
+      "/admin/relatorios",
+      "/admin/integracoes",
+      "/admin/acesso",
+    ]) {
+      for (const width of WIDTHS) {
+        await expectSound(page, path, width);
+      }
+    }
+  });
 });

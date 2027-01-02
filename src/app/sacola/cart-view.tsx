@@ -41,9 +41,8 @@ export function CartView({
 
   function show(next: Cart) {
     if (next.items.length === 0) {
-      setNotice("Sua sacola está vazia.");
       // Quando a sacola esvazia, atualiza via transição para renderizar
-      // a tela de sacola vazia do servidor sem piscar.
+      // a tela de sacola vazia do servidor sem piscar. BagMain anuncia.
       startTransition(() => {
         router.refresh();
       });
@@ -107,49 +106,28 @@ export function CartView({
     setNotice("");
 
     if (await mutate(variantId, { method: "DELETE" })) {
-      // An empty bag has its own sentence, set by `show`.
-      setNotice(
-        (current) =>
-          current || `${product.name}, tamanho ${variant.label}, saiu da sacola.`,
-      );
+      setNotice(`${product.name}, tamanho ${variant.label}, saiu da sacola.`);
       // The button that was pressed left with the line.
       heading.current?.focus();
     }
   }
 
-  /**
-   * One request per line, because the API has no route that empties a bag — and
-   * one after the other, so that the last answer is the state of the bag and a
-   * failure halfway leaves on screen exactly what is still in it.
-   */
   async function empty() {
     setEmptying(true);
     setError(null);
 
-    let latest: Cart | null = null;
-
     try {
-      for (const { variantId } of cart.items) {
-        const response = await apiFetch(`/api/cart/items/${variantId}`, {
-          method: "DELETE",
-        });
+      const response = await apiFetch("/api/cart", { method: "DELETE" });
 
-        if (response.ok) {
-          latest = (await response.json()) as Cart;
-        } else if (response.status !== 404) {
-          // A 404 is a line another tab already removed, which is the goal.
-          setError(await problemMessage(response));
-          break;
-        }
+      if (response.ok) {
+        show((await response.json()) as Cart);
+      } else {
+        setError(await problemMessage(response));
+        // The time may have run out on a bag that did empty.
+        router.refresh();
       }
     } catch (caught) {
       fail(caught);
-    }
-
-    if (latest) {
-      show(latest);
-    } else {
-      router.refresh();
     }
 
     setEmptying(false);

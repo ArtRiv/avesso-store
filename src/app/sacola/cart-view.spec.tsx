@@ -129,10 +129,8 @@ describe("Esvaziar sacola", () => {
     expect(screen.queryByRole("group")).not.toBeInTheDocument();
   });
 
-  it("removes every line, then shows the empty bag", async () => {
-    fetchMock
-      .mockResolvedValueOnce(json(cartOf(moletom)))
-      .mockResolvedValueOnce(json(cartOf()));
+  it("empties the sacola in one request, then shows it empty", async () => {
+    fetchMock.mockResolvedValueOnce(json(cartOf()));
     render(<CartView initialCart={cartOf(camiseta, moletom)} photos={{}} />);
 
     await userEvent.click(
@@ -140,29 +138,13 @@ describe("Esvaziar sacola", () => {
     );
 
     await waitFor(() => expect(router.refresh).toHaveBeenCalled());
-    expect(requests()).toEqual(["DELETE v-camiseta", "DELETE v-moletom"]);
-    expect(screen.getByRole("status")).toHaveTextContent("Sua sacola está vazia.");
+    expect(requests()).toEqual(["DELETE cart"]);
   });
 
-  it("does not stop at a line that another tab already removed", async () => {
-    fetchMock
-      .mockResolvedValueOnce(json({ error: "Não está mais na sacola." }, 404))
-      .mockResolvedValueOnce(json(cartOf()));
-    render(<CartView initialCart={cartOf(camiseta, moletom)} photos={{}} />);
-
-    await userEvent.click(
-      within(await ask()).getByRole("button", { name: "Esvaziar" }),
+  it("keeps the lines when it could not be emptied, and says so", async () => {
+    fetchMock.mockResolvedValueOnce(
+      json({ error: "Servidor fora do ar." }, 503),
     );
-
-    await waitFor(() => expect(router.refresh).toHaveBeenCalled());
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-  });
-
-  it("keeps what could not be removed, and says so", async () => {
-    fetchMock
-      .mockResolvedValueOnce(json(cartOf(moletom)))
-      .mockResolvedValueOnce(json({ error: "Servidor fora do ar." }, 503));
     render(<CartView initialCart={cartOf(camiseta, moletom)} photos={{}} />);
 
     await userEvent.click(
@@ -172,7 +154,7 @@ describe("Esvaziar sacola", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Servidor fora do ar.",
     );
-    expect(screen.queryByText("Camiseta")).not.toBeInTheDocument();
+    expect(screen.getByText("Camiseta")).toBeInTheDocument();
     expect(screen.getByText("Moletom")).toBeInTheDocument();
   });
 });

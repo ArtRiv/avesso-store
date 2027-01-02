@@ -142,3 +142,27 @@ describe("the size hint", () => {
     expect(button).not.toHaveAccessibleDescription();
   });
 });
+
+describe("when the sacola cannot be read", () => {
+  const cap = [variant("Único")];
+
+  it("keeps the last count it knew", () => {
+    const { rerender } = render(
+      <AddToBag variants={cap} stockQuantity={10} inBag={{ "v-Único": 2 }} />,
+    );
+
+    rerender(<AddToBag variants={cap} stockQuantity={10} inBag={null} />);
+
+    expect(
+      screen.getByRole("button", { name: /^Na sacola \(2\)/ }),
+    ).toBeInTheDocument();
+  });
+
+  it("still offers to add when it never knew one", () => {
+    render(<AddToBag variants={cap} stockQuantity={10} inBag={null} />);
+
+    expect(
+      screen.getByRole("button", { name: "Adicionar à sacola" }),
+    ).toBeInTheDocument();
+  });
+});

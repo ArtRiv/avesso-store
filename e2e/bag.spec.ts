@@ -1,0 +1,57 @@
+import { test, expect, type Page } from "@playwright/test";
+
+/** The sacola as it empties, against the mock backend. */
+
+/** Signs in and leaves the sacola holding exactly these sizes. */
+async function bagWith(page: Page, variantIds: string[]) {
+  await page.goto("/entrar?next=/sacola");
+  await page.fill("#signin-email", "cliente@avesso.test");
+  await page.fill("#signin-password", "correct horse battery staple");
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await page.waitForURL((url) => url.pathname === "/sacola");
+
+  const cart = await (await page.request.get("/api/cart")).json();
+
+  for (const { variantId } of cart.items) {
+    await page.request.delete(`/api/cart/items/${variantId}`);
+  }
+
+  for (const variantId of variantIds) {
+    await page.request.post("/api/cart/items", {
+      data: { variantId, quantity: 1 },
+    });
+  }
+
+  await page.goto("/sacola");
+}
+
+async function expectArrivalAtEmptyBag(page: Page) {
+  const heading = page.getByRole("heading", {
+    level: 1,
+    name: "Sua sacola está vazia",
+  });
+
+  await expect(heading).toBeFocused();
+  await expect(
+    page.getByRole("status").filter({ hasText: "Sua sacola está vazia." }),
+  ).toHaveCount(1);
+}
+
+test("tirar a última peça leva o foco ao título da sacola vazia", async ({
+  page,
+}) => {
+  await bagWith(page, ["var-m"]);
+  await page
+    .getByRole("button", { name: "Tirar Camiseta Básica, tamanho M, da sacola" })
+    .click();
+
+  await expectArrivalAtEmptyBag(page);
+});
+
+test("esvaziar a sacola também", async ({ page }) => {
+  await bagWith(page, ["var-m", "var-p"]);
+  await page.getByRole("button", { name: "Esvaziar sacola" }).click();
+  await page.getByRole("button", { name: "Esvaziar", exact: true }).click();
+
+  await expectArrivalAtEmptyBag(page);
+});

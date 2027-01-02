@@ -105,6 +105,16 @@ describe("API clients against an API that never answers", () => {
     expect(fetch.mock.calls[0]?.[1]).toMatchObject({ next });
   });
 
+  it("never lets a customer's answer into a cache", async () => {
+    const { apiAs } = await import("./client");
+    const fetch = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(Response.json({}));
+
+    await apiAs("t").GET("/cart");
+    expect((fetch.mock.calls[0]?.[0] as Request).cache).toBe("no-store");
+  });
+
   it("is patient for a customer unless the caller can do without", async () => {
     const { apiAs, BRIEF_MS, PATIENT_MS } = await import("./client");
 

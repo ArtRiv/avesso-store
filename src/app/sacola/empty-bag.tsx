@@ -18,7 +18,10 @@ export async function EmptyBag() {
   return (
     <section className="flex flex-col items-center gap-16 px-6 py-16 text-center md:px-12 lg:p-24">
       <div className="flex flex-col items-center gap-6">
-        <h1 className="text-h1">Sua sacola está vazia</h1>
+        {/* Focused by BagMain when the last line leaves. */}
+        <h1 tabIndex={-1} className="text-h1 outline-none">
+          Sua sacola está vazia
+        </h1>
 
         {total === null ? null : (
           <p className="type-meta text-muted">

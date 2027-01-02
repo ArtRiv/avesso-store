@@ -40,8 +40,11 @@ export function AddToBag({
 }: {
   variants: Variant[];
   stockQuantity: number;
-  /** What the bag held when the server rendered the page. */
-  inBag: InBag;
+  /**
+   * What the bag held when the server rendered the page, or null when it could
+   * not be read.
+   */
+  inBag: InBag | null;
 }) {
   const router = useRouter();
 
@@ -53,10 +56,20 @@ export function AddToBag({
   const [panel, setPanel] = useState<Panel>("none");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // The answer to the last addition, and the page it was added to. It counts
-  // until the refresh it triggers brings a page that already knows.
-  const [added, setAdded] = useState<{ since: InBag; bag: InBag } | null>(null);
-  const bag = added?.since === inBag ? added.bag : inBag;
+  // The last count heard of: from the page, or from the answer to an addition,
+  // which stands until the refresh it triggers brings a page that knows.
+  const [bag, setBag] = useState<InBag>(inBag ?? {});
+  const [seen, setSeen] = useState(inBag);
+  const [added, setAdded] = useState(false);
+
+  if (inBag !== seen) {
+    setSeen(inBag);
+
+    if (inBag) {
+      setBag(inBag);
+    }
+  }
+
   const units = selected ? (bag[selected.id] ?? 0) : 0;
 
   const soldOut = stockQuantity <= 0;
@@ -91,12 +104,12 @@ export function AddToBag({
 
       const cart = (await response.json()) as Cart;
 
-      setAdded({
-        since: inBag,
-        bag: Object.fromEntries(
+      setBag(
+        Object.fromEntries(
           cart.items.map((item) => [item.variantId, item.quantity]),
         ),
-      });
+      );
+      setAdded(true);
       // The header's sacola count is rendered on the server.
       router.refresh();
     } catch (caught) {

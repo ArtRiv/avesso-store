@@ -204,19 +204,16 @@ painel.** O que vale registrar:
 **O que fazer.** Na linha da sacola, quando a quantidade é 1, o `−` vira a
 lixeira e remove a linha. E um `Esvaziar sacola` no resumo.
 
-**Cuidado.** Não existe rota que esvazie a sacola de uma vez — é
-`DELETE /cart/items/{variantId}` por linha. Fazer N requisições em paralelo é
-aceitável para uma sacola de loja de roupa, mas **peça confirmação antes**:
-esvaziar é destrutivo e não tem desfazer.
+**Cuidado.** Esvaziar é destrutivo e não tem desfazer: **peça confirmação
+antes**.
 
 **Arquivos.** `src/app/sacola/cart-view.tsx`, `src/components/admin-icons.tsx`
 já tem o `TrashIcon` — reuse, não redesenhe.
 
-**Feito, com um desvio.** As remoções do `Esvaziar sacola` vão **uma depois da
-outra**, e não em paralelo: a resposta de cada uma traz a sacola inteira, então
-a última é o estado certo, e uma falha no meio deixa na tela exatamente o que
-sobrou. A confirmação aparece no próprio resumo, com o foco em `Manter`. A
-sacola e a sacola vazia passaram a caber em 375px.
+**Feito.** `Esvaziar sacola` é um `DELETE /cart` só. A confirmação aparece no
+próprio resumo, com o foco em `Manter`. Quando a última linha sai, o foco vai
+para o título da sacola vazia e a mudança é anunciada. A sacola e a sacola
+vazia passaram a caber em 375px.
 
 ---
 

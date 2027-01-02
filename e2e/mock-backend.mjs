@@ -322,6 +322,12 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 200, cart);
   }
 
+  if (path === '/cart' && method === 'DELETE') {
+    cart.items = [];
+    updateCartTotals();
+    return sendJson(res, 200, cart);
+  }
+
   if (path === '/cart/items' && method === 'POST') {
     const body = await parseBody(req);
     const variantId = body.variantId;

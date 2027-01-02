@@ -435,3 +435,12 @@ test.describe("Espera na troca de filtro", () => {
     await expect(page).toHaveURL(/periodo=/);
   });
 });
+
+test("a busca do catálogo para em 200 caracteres", async ({ page }) => {
+  await page.goto(`/catalogo?busca=${"a".repeat(300)}`);
+
+  const field = page.getByRole("searchbox", { name: "Buscar por nome" });
+
+  await expect(field).toHaveAttribute("maxlength", "200");
+  await expect(field).toHaveValue("a".repeat(200));
+});

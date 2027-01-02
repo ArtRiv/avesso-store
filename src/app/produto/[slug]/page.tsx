@@ -8,6 +8,7 @@ import { SiteHeader } from "@/components/site-header";
 import { TextLink } from "@/components/text-link";
 import { nullWhenDown } from "@/lib/api/unavailable";
 import { peekCart } from "@/lib/cart";
+import { hasSession } from "@/lib/auth/session";
 import { formatBRL } from "@/lib/format";
 import { getProduct, listProducts, type Product } from "@/lib/catalog";
 import { toneFor, type Tone } from "@/lib/product-tone";
@@ -55,10 +56,19 @@ export default async function ProductPage(
   }
 
   const category = product.categories[0];
-  const [related, cart] = await Promise.all([findRelated(product), peekCart()]);
-  const inBag = Object.fromEntries(
-    (cart?.items ?? []).map((item) => [item.variantId, item.quantity]),
-  );
+  const [related, cart, signedIn] = await Promise.all([
+    findRelated(product),
+    peekCart(),
+    hasSession(),
+  ]);
+  // A visitor with no session has nothing in a bag. For anyone else, no cart
+  // means it could not be read, which is not the same as empty.
+  const inBag =
+    !cart && signedIn
+      ? null
+      : Object.fromEntries(
+          (cart?.items ?? []).map((item) => [item.variantId, item.quantity]),
+        );
 
   return (
     <>

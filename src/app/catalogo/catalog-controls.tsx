@@ -8,6 +8,7 @@ import { FittedSelect } from "@/components/fitted-select";
 import { ChevronIcon, SearchIcon } from "@/components/icons";
 import {
   catalogHref,
+  SEARCH_MAX_LENGTH,
   SORTS,
   type CatalogFilters,
   type SortValue,
@@ -63,6 +64,7 @@ export function CatalogControls({ filters }: { filters: CatalogFilters }) {
         <SearchIcon className="shrink-0 text-muted" />
         <input
           type="search"
+          maxLength={SEARCH_MAX_LENGTH}
           value={value}
           onChange={(event) => setValue(event.target.value)}
           placeholder="Buscar por nome"

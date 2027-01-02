@@ -27,7 +27,7 @@ describe("refusal", () => {
     expect(await response.json()).toMatchObject({
       code: "PAYMENT_AWAITING_CONFIRMATION",
       error:
-        "O pagamento deste pedido já foi feito e falta só a confirmação. O pedido não foi alterado.",
+        "O pagamento deste pedido já foi feito e falta só a confirmação. O pedido não foi alterado. Se demorar, confira no painel do provedor.",
     });
   });
 

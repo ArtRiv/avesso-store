@@ -20,7 +20,7 @@ const NOT_ALLOWED = "Esta conta não tem permissão para esta operação.";
 /** The refusals that read differently to staff than to the customer. */
 const STAFF_COPY: CodeCopy = {
   PAYMENT_AWAITING_CONFIRMATION:
-    "O pagamento deste pedido já foi feito e falta só a confirmação. O pedido não foi alterado.",
+    "O pagamento deste pedido já foi feito e falta só a confirmação. O pedido não foi alterado. Se demorar, confira no painel do provedor.",
 };
 
 /**

@@ -495,7 +495,7 @@ export function OrderView({
         <Shipment order={order} arrival={arrival} />
       ) : null}
 
-      {/* Whoever cancelled it: the customer, the store or the deadline. */}
+      {/* Whoever cancelled it: the customer or the store. */}
       {order.status === "CANCELLED" && !order.paidAt && !order.refundedAt ? (
         <p className="w-full max-w-[420px] text-small text-muted">
           Não há pagamento registrado neste pedido. Se você chegou a pagar,
@@ -670,7 +670,7 @@ function HoldNotice({
       >
         {hold.message}
       </p>
-      {awaiting ? null : (
+      {awaiting && looking ? null : (
         <>
           {hold.retryAfter ? (
             <p className="text-small text-muted">
@@ -679,7 +679,9 @@ function HoldNotice({
             </p>
           ) : null}
           <p className="text-small text-muted">
-            Para resolver antes, escreva para{" "}
+            {awaiting
+              ? "Se a confirmação demorar, escreva para"
+              : "Para resolver antes, escreva para"}{" "}
             <a
               href={`mailto:${email}`}
               className="text-ink underline hover:text-rust"

@@ -591,6 +591,30 @@ describe("cancelling an unpaid order", () => {
       expect(screen.queryByText("Pagamento via PIX")).toBeNull();
     });
 
+    it("says who to write to once it stops looking for the confirmation", async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+
+      try {
+        const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+        view(unpaid);
+        global.fetch = vi.fn((url: string) =>
+          Promise.resolve(url.endsWith("/cancel") ? awaiting() : Response.json(unpaid)),
+        ) as unknown as typeof fetch;
+
+        await user.click(open());
+        await user.click(screen.getByRole("button", { name: "Sim, cancelar" }));
+        await screen.findByText("O pagamento já foi feito.");
+        expect(screen.queryByText(/Se a confirmação demorar/)).toBeNull();
+
+        await act(() => vi.advanceTimersByTimeAsync(75_000));
+
+        expect(screen.getByText(/Se a confirmação demorar/)).toBeInTheDocument();
+        expect(screen.queryByRole("progressbar")).toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it("looks for the confirmation again after it had stopped", async () => {
       vi.useFakeTimers({ shouldAdvanceTime: true });
 

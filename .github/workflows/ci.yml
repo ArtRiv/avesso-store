@@ -1,0 +1,92 @@
+# The gate every branch clears before it merges.
+#
+# No secrets, no database, no real backend: wherever the storefront needs an API
+# it gets e2e/mock-backend.mjs, so this is green on a fresh clone. Keep it that
+# way, and never add `pnpm test:e2e:legacy` here: it writes to a real backend.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Read the code and nothing else. No step here writes to the repository.
+permissions:
+  contents: read
+
+# A second push while CI is still running makes the first run answer a stale
+# question; cancel it rather than pay for both.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: lint, typecheck, unit tests, build, e2e
+    runs-on: ubuntu-latest
+    # A hung dev server or browser should fail in minutes, not in the 6 hours
+    # a job gets by default.
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v5
+
+      # Before setup-node, because its `cache: pnpm` asks pnpm where the store
+      # lives and so needs pnpm on PATH already. No `version:` input here: the
+      # action reads package.json's packageManager field, and passing both is
+      # an error the day the two disagree.
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      # Fails when pnpm-lock.yaml and package.json disagree instead of quietly
+      # resolving a different dependency tree than the one tested locally.
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint
+        run: pnpm lint
+
+      # Generates the route types first: PageProps and RouteContext do not
+      # exist on a fresh checkout until Next writes them.
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Unit tests
+        run: pnpm test
+
+      # The home page is prerendered, so the build calls the API. The mock
+      # stands in, and curl waits for its port instead of guessing with a sleep.
+      # It is stopped afterwards because Playwright starts its own on the same
+      # port and, under CI, refuses to reuse one.
+      - name: Build
+        env:
+          API_URL: http://localhost:3099
+        run: |
+          node e2e/mock-backend.mjs &
+          mock=$!
+          trap 'kill "$mock"' EXIT
+          curl --silent --show-error --fail --output /dev/null \
+            --retry 30 --retry-delay 1 --retry-connrefused \
+            http://localhost:3099/health
+          pnpm build
+
+      # Chromium only: it is the single project in playwright.config.ts.
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps chromium
+
+      # The config starts the mock and `next dev` itself.
+      - name: End-to-end tests
+        run: pnpm test:e2e
+
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report/
+          if-no-files-found: ignore
+          retention-days: 7

@@ -100,7 +100,7 @@ export default async function ProductsPage({
       <PageHeader
         title="Produtos"
         meta={
-          <span className="type-meta text-muted">
+          <span role="status" className="type-meta text-muted">
             {data.total} {data.total === 1 ? "peça" : "peças"}
             {drafts > 0 ? ` · ${String(drafts)} nesta página em rascunho` : ""}
           </span>

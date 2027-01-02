@@ -258,7 +258,7 @@ badge encolheu no próprio `Badge`, então vale em qualquer coluna.
 
 ---
 
-### FE-5 · `frontend` · Catálogo: buscar sem Enter, e o seletor de ordenação
+### FE-5 · ✅ feito · Catálogo: buscar sem Enter, e o seletor de ordenação
 
 > "Funciona mas tenho que apertar Enter, o meu natural foi digitar e esperar
 > trocar, acho que é interessante colocar um deferred ai"
@@ -281,6 +281,18 @@ estilizável** — cumprir a segunda metade do pedido significa trocar por um
 menu do Radix. Vale o custo? É a única decisão desta entrada.
 
 Vale para os dois lugares: o catálogo da loja e o painel.
+
+**Feito, nos dois lugares.** O que vale registrar:
+
+- **O `select` continua nativo** (D-2). O que foi corrigido é o rótulo cortado:
+  a largura sai do maior rótulo, medido na tipografia em que ele é desenhado, e
+  com folga. Por isso o controle também não muda de tamanho entre uma escolha e
+  outra. A largura do menu que abre fica como o navegador desenha.
+- **A busca espera 350 ms de pausa.** Foco, cursor e as letras digitadas
+  enquanto a resposta vem não se perdem, e o Enter continua valendo. O botão de
+  voltar sai da busca de uma vez, em vez de desfazer letra por letra.
+- Busca e ordenação feitas em seguida valem as duas: cada mudança parte do que
+  já foi pedido, e não do que está na tela.
 
 ---
 
@@ -468,7 +480,7 @@ complemento sempre.
 
 ---
 
-### D-2 · `decidir` · O menu de ordenação nativo vira Radix?
+### D-2 · ✅ decidido · O menu de ordenação nativo vira Radix?
 
 Sub-decisão da **FE-5**, isolada aqui porque troca uma escolha deliberada. A
 largura do popup de um `<select>` nativo não é estilizável. Atender "que ele
@@ -476,6 +488,9 @@ cobrisse o width inteiro do botão" exige um menu do Radix, e aí a loja assume
 teclado, leitor de tela e comportamento em celular que hoje vêm de graça.
 
 A primeira metade do pedido — não cortar o rótulo — resolve-se sem trocar nada.
+
+**Decidido: fica nativo.** Teclado, leitor de tela e celular certos valem mais
+que a largura do menu aberto. O rótulo cortado foi corrigido na FE-5.
 
 ---
 

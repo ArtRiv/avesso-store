@@ -1,8 +1,35 @@
 "use client";
 
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
+import { useOptimistic, useTransition } from "react";
 
+import { FittedSelect } from "@/components/fitted-select";
 import { ChevronIcon, SearchIcon } from "@/components/icons";
+import { useLiveSearch } from "@/lib/use-live-search";
+
+type Filters = { q: string; status: string; sort: string; categoria: string };
+
+/** What the address leaves unsaid. */
+const DEFAULTS: Filters = {
+  q: "",
+  status: "all",
+  sort: "newest",
+  categoria: "all",
+};
+
+/**
+ * No page number: page 3 of the old result set is a different set of pieces, or
+ * nothing at all.
+ */
+function productsHref(filters: Filters): string {
+  const query = new URLSearchParams(
+    Object.entries(filters).filter(
+      ([key, value]) => value !== DEFAULTS[key as keyof Filters],
+    ),
+  ).toString();
+
+  return query ? `/admin/produtos?${query}` : "/admin/produtos";
+}
 
 /**
  * Search, status and ordering — all three writing to the query string, so the
@@ -31,46 +58,46 @@ export function ProductFilters({
   categories: Readonly<Record<string, string>>;
 }) {
   const router = useRouter();
-  const params = useSearchParams();
+  const [pending, startTransition] = useTransition();
+  // What has been asked for, ahead of the page while it is on its way: the next
+  // change builds on it, and the selects show the choice at once.
+  const [asked, setAsked] = useOptimistic({ q: search, status, sort, categoria });
 
-  function commit(next: Record<string, string>) {
-    const query = new URLSearchParams(params.toString());
+  function change(
+    changes: Partial<typeof asked>,
+    navigate: typeof router.push = router.push,
+  ) {
+    const next = { ...asked, ...changes };
 
-    for (const [key, value] of Object.entries(next)) {
-      if (value) {
-        query.set(key, value);
-      } else {
-        query.delete(key);
-      }
-    }
-
-    // Any change to the filters invalidates the page number: page 3 of the old
-    // result set is a different set of pieces, or nothing at all.
-    query.delete("page");
-    router.push(`?${query.toString()}`);
+    startTransition(() => {
+      setAsked(next);
+      navigate(productsHref(next), { scroll: false });
+    });
   }
+
+  const { value, setValue, searchNow } = useLiveSearch({
+    committed: search,
+    pending,
+    // One step in the history per search, as in the store's catalogue.
+    commit: (q) => change({ q }, search ? router.replace : router.push),
+  });
 
   return (
     <div className="flex flex-wrap items-center gap-3">
-      {/* Uncontrolled, and keyed on the committed term. The key is what makes
-          the box follow the URL when it changes underneath — a back button, or
-          a status change that rebuilds the query — without a controlled value
-          and an effect to re-sync it. React throws the input away and mounts a
-          fresh one with the new default. */}
       <form
-        key={search}
+        role="search"
         onSubmit={(event) => {
           event.preventDefault();
-          const value = new FormData(event.currentTarget).get("q");
-          commit({ q: typeof value === "string" ? value.trim() : "" });
+          searchNow();
         }}
-        className="flex h-10 w-80 items-center gap-2.5 border border-admin-hairline bg-paper px-3.5 focus-within:border-ink"
+        className="flex h-10 w-64 items-center gap-2.5 border border-admin-hairline bg-paper px-3.5 focus-within:border-ink"
       >
         <SearchIcon className="size-4 shrink-0 text-admin-dim" />
         <input
           type="search"
           name="q"
-          defaultValue={search}
+          value={value}
+          onChange={(event) => setValue(event.target.value)}
           placeholder="Buscar por nome"
           aria-label="Buscar por nome"
           className="w-full bg-transparent text-[14px] outline-none placeholder:text-admin-dim"
@@ -79,27 +106,21 @@ export function ProductFilters({
 
       <Select
         label="Categoria"
-        value={categoria}
+        value={asked.categoria}
         options={categories}
-        onChange={(value) => {
-          commit({ categoria: value === "all" ? "" : value });
-        }}
+        onChange={(categoria) => change({ categoria })}
       />
       <Select
         label="Status"
-        value={status}
+        value={asked.status}
         options={statuses}
-        onChange={(value) => {
-          commit({ status: value });
-        }}
+        onChange={(status) => change({ status })}
       />
       <Select
         label="Ordem"
-        value={sort}
+        value={asked.sort}
         options={sorts}
-        onChange={(value) => {
-          commit({ sort: value });
-        }}
+        onChange={(sort) => change({ sort })}
       />
 
       <span className="ml-auto type-meta text-admin-dim">
@@ -143,19 +164,17 @@ function Select({
       }`}
     >
       <span className="type-meta text-muted">{label}</span>
-      <select
+      <FittedSelect
         value={value}
         onChange={(event) => {
           onChange(event.target.value);
         }}
-        className="cursor-pointer appearance-none bg-transparent pr-6 text-[14px] outline-none"
-      >
-        {Object.entries(options).map(([key, text]) => (
-          <option key={key} value={key}>
-            {text}
-          </option>
-        ))}
-      </select>
+        options={Object.entries(options).map(([key, text]) => ({
+          value: key,
+          label: text,
+        }))}
+        className="text-[14px]"
+      />
       <ChevronIcon className="pointer-events-none absolute right-3.5 text-admin-dim" />
     </label>
   );

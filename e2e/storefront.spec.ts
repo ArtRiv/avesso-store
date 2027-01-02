@@ -240,3 +240,123 @@ test.describe("Página da peça", () => {
     }
   });
 });
+
+/** Holds every filtered page back, so that the wait can be looked at. */
+async function slowDown(page: Page, ms: number) {
+  await page.route(
+    (url) => url.searchParams.has("_rsc"),
+    async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, ms));
+      await route.continue().catch(() => {});
+    },
+  );
+}
+
+/** How much wider than its longest label a select is, in CSS pixels. */
+async function spareWidth(select: Locator) {
+  return select.evaluate((element: HTMLSelectElement) => {
+    const style = getComputedStyle(element);
+    const probe = document.createElement("span");
+
+    probe.style.cssText = "position:absolute;white-space:nowrap";
+    probe.style.font = style.font;
+    probe.style.letterSpacing = style.letterSpacing;
+    probe.style.textTransform = style.textTransform;
+    document.body.append(probe);
+
+    const widest = Math.max(
+      ...[...element.options].map((option) => {
+        probe.textContent = option.label;
+
+        return probe.getBoundingClientRect().width;
+      }),
+    );
+
+    probe.remove();
+
+    return element.clientWidth - parseFloat(style.paddingRight) - widest;
+  });
+}
+
+test.describe("Busca e ordenação", () => {
+  test("a busca do catálogo acontece sozinha e não atropela a digitação", async ({
+    page,
+  }) => {
+    await page.goto("/catalogo");
+    await slowDown(page, 600);
+
+    const field = page.getByRole("searchbox", { name: "Buscar por nome" });
+
+    await field.pressSequentially("camis", { delay: 30 });
+    await expect(page).toHaveURL(/busca=camis$/);
+    await expect(field).toBeFocused();
+    await expect(page.getByRole("status").first()).toHaveText("1 peça");
+
+    // In the middle of the word, and while the previous answer is on its way.
+    await field.press("Home");
+    await field.press("ArrowRight");
+    await field.pressSequentially("X");
+    await page.waitForTimeout(450);
+    await field.press("Backspace");
+    await field.press("ArrowRight");
+    await field.pressSequentially("Y");
+    await expect(page).toHaveURL(/busca=caYmis$/);
+    await expect(field).toHaveValue("caYmis");
+    await expect(field).toBeFocused();
+    expect(
+      await field.evaluate((input: HTMLInputElement) => input.selectionStart),
+    ).toBe(3);
+
+    // One step back leaves the search, and the field goes with the address.
+    await page.goBack();
+    await expect(page).toHaveURL(/\/catalogo$/);
+    await expect(field).toHaveValue("");
+  });
+
+  test("uma ordenação logo depois da busca mantém as duas", async ({ page }) => {
+    await page.goto("/catalogo");
+    await slowDown(page, 600);
+
+    const sort = page.getByRole("combobox", { name: "Ordenar" });
+
+    await page.getByRole("searchbox").fill("preto");
+    await page.waitForTimeout(450);
+    await sort.selectOption("menor-preco");
+    // The choice shows before the page that answers it.
+    await expect(sort).toHaveValue("menor-preco", { timeout: 300 });
+
+    await expect(page).toHaveURL(/busca=preto&ordem=menor-preco$/);
+    await expect(
+      page.getByRole("main").getByRole("link", { name: /Preto/ }).first(),
+    ).toContainText("Boné Aba Curva Preto");
+  });
+
+  test("os seletores cabem o rótulo inteiro, na loja e no painel", async ({
+    page,
+  }) => {
+    for (const width of [1280, 375]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto("/catalogo");
+      expect(
+        await spareWidth(page.getByRole("combobox", { name: "Ordenar" })),
+      ).toBeGreaterThan(8);
+      await expectNoSidewaysScroll(page);
+    }
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await signIn(page, "operador@avesso.test", "/admin/produtos");
+
+    for (const name of ["Categoria", "Status", "Ordem"]) {
+      expect(
+        await spareWidth(page.getByRole("combobox", { name })),
+      ).toBeGreaterThan(8);
+    }
+
+    const field = page.getByRole("searchbox", { name: "Buscar por nome" });
+
+    await field.pressSequentially("moletom", { delay: 30 });
+    await expect(page).toHaveURL(/q=moletom$/);
+    await expect(page.getByRole("row")).toHaveCount(2);
+    await expect(field).toBeFocused();
+  });
+});

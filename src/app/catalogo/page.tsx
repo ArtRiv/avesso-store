@@ -52,8 +52,8 @@ export default async function CatalogPage(props: PageProps<"/catalogo">) {
         <div className="flex flex-col gap-8 px-6 pt-12 md:px-12 lg:px-24 lg:pt-16">
           <h1 className="text-h1">Catálogo</h1>
 
-          <div className="flex items-center justify-between border-t border-b border-hairline py-4">
-            <p className="type-meta">
+          <div className="flex flex-col gap-4 border-t border-b border-hairline py-4 lg:flex-row lg:items-center lg:justify-between">
+            <p role="status" className="type-meta">
               {page.total} {page.total === 1 ? "peça" : "peças"}
             </p>
             <CatalogControls filters={filters} />

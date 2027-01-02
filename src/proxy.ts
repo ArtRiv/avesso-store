@@ -1,6 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-import { ACCESS_COOKIE, SESSION_COOKIE } from "@/lib/auth/cookie-names";
+import {
+  ACCESS_COOKIE,
+  PAUSE_COOKIE,
+  SESSION_COOKIE,
+} from "@/lib/auth/cookie-names";
 
 /**
  * Renews an expired session before a page render begins.
@@ -86,6 +90,11 @@ function shouldRenew(request: NextRequest): boolean {
   // A hovered link should not spend a single-use refresh token for a page the
   // customer may never open.
   if (request.headers.get("next-router-prefetch") === "1") {
+    return false;
+  }
+
+  // The last attempt failed without ending the session. Let the page render.
+  if (request.cookies.has(PAUSE_COOKIE)) {
     return false;
   }
 

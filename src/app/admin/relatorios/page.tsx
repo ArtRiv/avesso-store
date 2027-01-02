@@ -3,6 +3,7 @@ import Link from "next/link";
 import { PageHeader } from "@/components/admin/page-parts";
 import { ChartLegend, RevenueChart } from "@/components/admin/revenue-chart";
 import { StatusChip } from "@/components/admin/status-chip";
+import { FilterLink, FilterResults } from "@/components/filter-navigation";
 import { requireAdminApi } from "@/lib/admin/session";
 import {
   bucketNoun,
@@ -105,7 +106,7 @@ export default async function ReportsPage({
       <div className="flex items-start justify-between gap-6">
         <div className="flex flex-col gap-2">
           <h1 className="font-heading text-h2">Relatórios</h1>
-          <span className="type-meta text-muted">
+          <span role="status" className="type-meta text-muted">
             {revenue.ok
               ? `${periodRange(revenue.data, period.preset)} · fuso ${revenue.data.timeZone}`
               : "Período recusado"}
@@ -132,18 +133,20 @@ export default async function ReportsPage({
 
       <CartsBand result={carts} />
 
-      {windowRefused ? (
-        <WindowRefused />
-      ) : (
-        <>
-          <RevenueCard result={revenue} params={params} period={period} />
+      <FilterResults className="flex flex-col gap-7">
+        {windowRefused ? (
+          <WindowRefused />
+        ) : (
+          <>
+            <RevenueCard result={revenue} params={params} period={period} />
 
-          <div className="grid grid-cols-2 items-start gap-6">
-            <SalesCard result={sales} params={params} />
-            <UnsoldCard result={unsold} params={params} timeZone={timeZone} />
-          </div>
-        </>
-      )}
+            <div className="grid grid-cols-2 items-start gap-6">
+              <SalesCard result={sales} params={params} />
+              <UnsoldCard result={unsold} params={params} timeZone={timeZone} />
+            </div>
+          </>
+        )}
+      </FilterResults>
     </>
   );
 }
@@ -696,13 +699,13 @@ function Pages({
               {n}
             </span>
           ) : (
-            <Link
+            <FilterLink
               key={n}
               href={segmentHref(params, { [param]: String(n) })}
               className={className}
             >
               {n}
-            </Link>
+            </FilterLink>
           );
         })}
       </div>

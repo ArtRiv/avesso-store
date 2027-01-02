@@ -30,6 +30,9 @@ const defaultProduct = {
   categories: [{ id: 'cat-camisetas', name: 'Camisetas', slug: 'camisetas' }],
   category: { id: 'cat-camisetas', name: 'Camisetas', slug: 'camisetas' },
   stockQuantity: 30,
+  imageUrls: [],
+  createdAt: '2026-08-01T12:00:00.000Z',
+  updatedAt: '2026-08-01T12:00:00.000Z',
   variants: [
     { id: 'var-p', label: 'P', stockQuantity: 10, isArchived: false, weightGrams: 240, heightCm: 5, widthCm: 20, lengthCm: 30 },
     { id: 'var-m', label: 'M', stockQuantity: 15, isArchived: false, weightGrams: 240, heightCm: 5, widthCm: 20, lengthCm: 30 },
@@ -38,14 +41,86 @@ const defaultProduct = {
   ],
 };
 
-let products = [defaultProduct];
+const size = { isArchived: false, weightGrams: 240, heightCm: 5, widthCm: 20, lengthCm: 30 };
+const storage = 'https://mock.supabase.co/storage/v1/object/public/produtos';
+
+/** Peça com as três fotos da PDP, em um host que a loja aceita. */
+const photographedProduct = {
+  ...defaultProduct,
+  id: 'prod-moletom-careca-preto',
+  name: 'Moletom Careca Preto',
+  slug: 'moletom-careca-preto',
+  description: 'Moletom de algodão pesado, sem capuz.',
+  priceCents: 32990,
+  categories: [{ id: 'cat-moletons', name: 'Moletons', slug: 'moletons' }],
+  category: { id: 'cat-moletons', name: 'Moletons', slug: 'moletons' },
+  stockQuantity: 12,
+  imageUrls: [`${storage}/moletom-1.jpg`, `${storage}/moletom-2.jpg`, `${storage}/moletom-3.jpg`],
+  variants: [
+    { id: 'var-moletom-p', label: 'P', stockQuantity: 4, ...size },
+    { id: 'var-moletom-m', label: 'M', stockQuantity: 8, ...size },
+  ],
+};
+
+/** Peça com foto em um host que a loja NÃO aceita: tem que virar bloco de cor. */
+const unknownHostProduct = {
+  ...defaultProduct,
+  id: 'prod-bone-aba-curva-preto',
+  name: 'Boné Aba Curva Preto',
+  slug: 'bone-aba-curva-preto',
+  description: 'Boné de sarja com fecho de metal.',
+  priceCents: 11990,
+  categories: [{ id: 'cat-acessorios', name: 'Acessórios', slug: 'acessorios' }],
+  category: { id: 'cat-acessorios', name: 'Acessórios', slug: 'acessorios' },
+  stockQuantity: 2,
+  imageUrls: ['https://host-nao-liberado.test/bone.jpg'],
+  variants: [{ id: 'var-bone', label: 'Único', stockQuantity: 2, ...size }],
+};
+
+let products = [defaultProduct, photographedProduct, unknownHostProduct];
+
+const SORTERS = {
+  price_asc: (a, b) => a.priceCents - b.priceCents,
+  price_desc: (a, b) => b.priceCents - a.priceCents,
+  name_asc: (a, b) => a.name.localeCompare(b.name, 'pt-BR'),
+};
+
+/** Filtra, ordena e pagina como o GET /products de verdade. */
+function findProducts(query) {
+  const search = (query.get('search') ?? '').toLowerCase();
+  const category = query.get('category');
+  const status = query.get('status') ?? 'ACTIVE';
+  const min = Number(query.get('minPriceCents') ?? 0);
+  const max = Number(query.get('maxPriceCents') ?? Infinity);
+  const page = Number(query.get('page') ?? 1);
+  const perPage = Number(query.get('perPage') ?? 20);
+
+  const found = products.filter(
+    (p) =>
+      p.name.toLowerCase().includes(search) &&
+      (!category || p.categories.some((c) => c.slug === category)) &&
+      (status === 'all' || p.status === status) &&
+      p.priceCents >= min &&
+      p.priceCents <= max,
+  );
+  const sorter = SORTERS[query.get('sort')];
+
+  if (sorter) found.sort(sorter);
+
+  return {
+    items: found.slice((page - 1) * perPage, page * perPage),
+    total: found.length,
+    page,
+    perPage,
+  };
+}
 
 let orders = [
   {
     id: 'ord-1001',
     status: 'CREATED',
-    totalCents: 16980,
-    itemsSubtotalCents: 14990,
+    totalCents: 49970,
+    itemsSubtotalCents: 47980,
     shippingCents: 1990,
     shippingOptionCode: 'padrao-sudeste',
     shippingCarrier: 'Correios',
@@ -82,10 +157,19 @@ let orders = [
     },
     items: [
       {
+        productId: 'prod-camiseta-basica',
         variantId: 'var-m',
         productName: 'Camiseta Básica',
         variantLabel: 'M',
-        priceCents: 14990,
+        unitPriceCents: 14990,
+        quantity: 1,
+      },
+      {
+        productId: 'prod-moletom-careca-preto',
+        variantId: 'var-moletom-p',
+        productName: 'Moletom Careca Preto',
+        variantLabel: 'P',
+        unitPriceCents: 32990,
         quantity: 1,
       },
     ],
@@ -145,20 +229,12 @@ const server = http.createServer(async (req, res) => {
 
   // Categorias
   if (path === '/categories' && method === 'GET') {
-    return sendJson(res, 200, [
-      { id: 'cat-camisetas', name: 'Camisetas', slug: 'camisetas', productCount: 1 },
-      { id: 'cat-moletons', name: 'Moletons', slug: 'moletons', productCount: 0 },
-    ]);
+    return sendJson(res, 200, products.map((p) => ({ ...p.categories[0], productCount: 1 })));
   }
 
   // Produtos (listagem)
   if (path === '/products' && method === 'GET') {
-    return sendJson(res, 200, {
-      items: products,
-      total: products.length,
-      page: 1,
-      perPage: 20,
-    });
+    return sendJson(res, 200, findProducts(parsedUrl.searchParams));
   }
 
   // Produto específico (slug ou id)
@@ -246,6 +322,12 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 200, cart);
   }
 
+  if (path === '/cart' && method === 'DELETE') {
+    cart.items = [];
+    updateCartTotals();
+    return sendJson(res, 200, cart);
+  }
+
   if (path === '/cart/items' && method === 'POST') {
     const body = await parseBody(req);
     const variantId = body.variantId;
@@ -279,6 +361,7 @@ const server = http.createServer(async (req, res) => {
           id: targetProduct.id,
           name: targetProduct.name,
           slug: targetProduct.slug,
+          priceCents: targetProduct.priceCents,
           status: targetProduct.status,
         },
         variant: {
@@ -399,12 +482,20 @@ const server = http.createServer(async (req, res) => {
         name: 'Marina Duarte',
         email: 'cliente@avesso.test',
       },
-      items: cart.items.length > 0 ? [...cart.items] : [
+      items: cart.items.length > 0 ? cart.items.map((item) => ({
+        productId: item.product.id,
+        variantId: item.variantId,
+        productName: item.product.name,
+        variantLabel: item.variant.label,
+        unitPriceCents: item.priceCents,
+        quantity: item.quantity,
+      })) : [
         {
+          productId: 'prod-camiseta-basica',
           variantId: 'var-m',
           productName: 'Camiseta Básica',
           variantLabel: 'M',
-          priceCents: 14990,
+          unitPriceCents: 14990,
           quantity: 1,
         },
       ],
@@ -432,6 +523,7 @@ const server = http.createServer(async (req, res) => {
   // Listagem de Pedidos (Admin)
   if (path === '/orders' && method === 'GET') {
     const statusCounts = {
+      all: orders.length,
       CREATED: orders.filter((o) => o.status === 'CREATED').length,
       PAID: orders.filter((o) => o.status === 'PAID').length,
       SHIPPED: orders.filter((o) => o.status === 'SHIPPED').length,

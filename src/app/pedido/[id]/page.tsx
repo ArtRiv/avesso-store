@@ -5,7 +5,8 @@ import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { unwrap } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
-import { customerApi } from "@/lib/auth/session";
+import { SessionPaused } from "@/components/session-paused";
+import { customerApi, sessionPaused } from "@/lib/auth/session";
 import type { components } from "@/lib/api/schema";
 
 import { OrderView } from "./order-view";
@@ -28,6 +29,10 @@ export default async function OrderPage(props: PageProps<"/pedido/[id]">) {
     props.params,
     props.searchParams,
   ]);
+  if (await sessionPaused()) {
+    return <SessionPaused href={`/pedido/${id}`} />;
+  }
+
   const order = await loadOrder(id);
 
   return (

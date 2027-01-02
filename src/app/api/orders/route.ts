@@ -31,6 +31,7 @@ const COPY = {
   // only shows text.
   409: "Algo mudou enquanto você finalizava.",
   503: "Não foi possível cotar o frete agora. Nenhum pedido foi criado.",
+  504: "O servidor demorou a responder, e o pedido pode ter sido criado. Confira em Meus pedidos antes de tentar de novo.",
 } as const;
 
 export async function POST(request: NextRequest) {

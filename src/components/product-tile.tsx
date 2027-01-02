@@ -15,6 +15,8 @@ export function ProductTile({
   name,
   priceCents,
   stockQuantity,
+  imageUrls,
+  sizes,
   /** Controla a exibição do badge de escassez/estoque sobre o card. */
   showBadge = true,
 }: {
@@ -22,6 +24,9 @@ export function ProductTile({
   name: string;
   priceCents: number;
   stockQuantity: number;
+  imageUrls?: readonly string[];
+  /** How wide the tile is in its grid — see PhotoBlock. */
+  sizes: string;
   showBadge?: boolean;
 }) {
   const soldOut = stockQuantity <= 0;
@@ -35,7 +40,12 @@ export function ProductTile({
         soldOut && "opacity-45 grayscale",
       )}
     >
-      <ProductImage slug={slug} name={name} />
+      <ProductImage
+        slug={slug}
+        name={name}
+        imageUrls={imageUrls}
+        sizes={sizes}
+      />
       <span className="text-body group-hover:text-rust">{name}</span>
       <span className="flex flex-wrap items-center gap-3">
         <span className={cn("type-price", soldOut && "text-muted")}>

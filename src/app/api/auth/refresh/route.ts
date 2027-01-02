@@ -1,7 +1,13 @@
 import { cookies } from "next/headers";
 import { NextResponse, type NextRequest } from "next/server";
 
-import { clearSession, readRefreshToken, setSession } from "@/lib/auth/cookies";
+import { ApiError } from "@/lib/api/errors";
+import {
+  clearSession,
+  pauseRenewal,
+  readRefreshToken,
+  setSession,
+} from "@/lib/auth/cookies";
 import { refreshSession } from "@/lib/auth/refresh";
 import { safeReturnTo } from "@/lib/auth/return-to";
 
@@ -19,27 +25,40 @@ import { safeReturnTo } from "@/lib/auth/return-to";
  * for a new token and retries. A redirect would be wrong there — a 307 keeps
  * the method and body, so a failed cart POST would arrive here as a POST — and
  * the caller wants a yes or no, not a page.
+ *
+ * The session ends only when the API says the refresh token is no good, with a
+ * 401. Any other failure says nothing about the token, so the cookies stay.
  */
 
 export async function GET(request: NextRequest) {
   const returnTo = safeReturnTo(request.nextUrl.searchParams.get("next"));
 
-  await renew();
+  const renewal = await renew();
+
+  // The page is rendered without a token. Hold the proxy off meanwhile.
+  if (renewal && renewal.status !== 401) {
+    pauseRenewal(await cookies());
+  }
 
   // Whether the renewal worked or not, the customer goes where they were
   // going. A public page renders signed out; a page that needs a session
-  // sends them to sign in on its own terms. Redirecting to a login screen
-  // from here would interrupt someone who was only browsing the catalogue.
+  // says so on its own terms. Redirecting to a login screen from here would
+  // interrupt someone who was only browsing the catalogue.
   return NextResponse.redirect(new URL(returnTo, request.nextUrl.origin));
 }
 
 export async function POST() {
-  const renewed = await renew();
+  const failure = await renew();
 
-  if (!renewed) {
+  if (failure) {
     return NextResponse.json(
-      { error: "Sessão expirada." },
-      { status: 401 },
+      { error: failure.error },
+      {
+        status: failure.status,
+        headers: failure.retryAfter
+          ? { "retry-after": String(failure.retryAfter) }
+          : undefined,
+      },
     );
   }
 
@@ -48,7 +67,14 @@ export async function POST() {
   return new NextResponse(null, { status: 204 });
 }
 
-async function renew(): Promise<boolean> {
+type Failure = { status: number; error: string; retryAfter?: number | null };
+
+const ENDED: Failure = { status: 401, error: "Sessão expirada." };
+const NOT_NOW =
+  "Não conseguimos renovar sua sessão agora. Tente de novo em instantes.";
+
+/** Null when the session was renewed. */
+async function renew(): Promise<Failure | null> {
   const store = await cookies();
   const refreshToken = readRefreshToken(store);
 
@@ -57,18 +83,34 @@ async function renew(): Promise<boolean> {
     // whole set so the proxy stops bouncing requests here.
     clearSession(store);
 
-    return false;
+    return ENDED;
   }
 
   try {
     setSession(store, await refreshSession(refreshToken));
 
-    return true;
-  } catch {
-    // Expired, already spent, or revoked as a family. All three mean the same
-    // thing to the customer, and none of them is recoverable by trying again.
-    clearSession(store);
+    return null;
+  } catch (error) {
+    if (error instanceof ApiError && error.isUnauthorized) {
+      // Expired, already spent, or revoked as a family. None of them is
+      // recoverable by trying again.
+      clearSession(store);
 
-    return false;
+      return ENDED;
+    }
+
+    console.error("[auth] sessão não renovada:", error);
+
+    if (error instanceof ApiError && error.isRateLimited) {
+      return {
+        status: 429,
+        error: NOT_NOW,
+        retryAfter: error.retryAfterSeconds,
+      };
+    }
+
+    const timedOut = error instanceof Error && error.name === "TimeoutError";
+
+    return { status: timedOut ? 504 : 503, error: NOT_NOW };
   }
 }

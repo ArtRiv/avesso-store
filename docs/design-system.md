@@ -31,7 +31,7 @@ Tons de imagem (placeholders de foto, ver §4):
 Texto sobre placeholder: `#8C8781` em tom claro, `rgba(255,255,255,0.55)` em tom escuro.
 
 **Rust é racionado.** Ele aparece no CTA de recuperação do conflito de
-estoque, na barra de espera do pagamento, no badge de últimas unidades e
+estoque, na barra de espera, no badge de últimas unidades e
 no hover de link. Em nenhum outro lugar.
 
 ### Tipografia — Google Fonts
@@ -77,6 +77,9 @@ letter-spacing:.08em; text-transform:uppercase;
 
 **Botão desabilitado** — `background:#E4E0D8; color:#6B6560; border:none`
 
+**Tooltip** — `background:#0A0A0A; color:#FFFFFF; padding:8px 12px; font:400 14px/1.5 Archivo`,
+canto reto, sem sombra. Abre no hover, no foco e no toque. Só existe um: `Escolha um tamanho.`, no CTA da PDP.
+
 **Botão de recuperação (só no conflito de estoque)** — igual ao primário, com `background:#B0431E`
 
 **Campo**
@@ -118,7 +121,9 @@ três blocos em `space-between`: wordmark · categorias em meta · `Buscar`/`Con
 
 **Barra de espera** (confirmação de pagamento) — trilho de `2px` em `hairline`,
 preenchimento de `30%` em `rust`, `@keyframes` de `translateX(-100%)` a `translateX(340%)`,
-`1.8s linear infinite`. **Nunca um spinner.**
+`1.8s linear infinite`. **Nunca um spinner.** A mesma barra aparece na troca de
+filtro, sob os controles, com o resultado antigo em `opacity:.6` até o novo
+chegar. Com `prefers-reduced-motion`, o preenchimento fica inteiro e parado.
 
 ---
 
@@ -160,7 +165,8 @@ não filtra por preço.
 **04 — PDP**: breadcrumb `Catálogo / Camisetas / <nome>` · coluna esquerda
 com 3 imagens empilhadas (não é carrossel) · coluna direita sticky:
 h1, preço, descrição, `Tamanho` + `Guia de medidas`, linha de tamanhos,
-nota de indisponibilidade, badge de estoque, CTA full-width, nota de frete,
+nota de indisponibilidade, badge de estoque, CTA full-width (`Na sacola (N)` quando o
+tamanho já está na sacola), nota de frete,
 tabela de specs em grid `1fr 2fr` separada por fios · `Você também pode gostar` 4-up.
 
 **05 — Parede de login**: o painel substitui o CTA na coluna direita.
@@ -170,8 +176,10 @@ primário, `Criar conta` secundário, `Esqueci minha senha` em link.
 A página **não navega**.
 
 **06 — Sacola**: linhas separadas por fio (imagem 4:5 pequena, nome,
-`Tamanho X · Remover`, preço unitário, stepper `− N +`, total à direita) ·
+`Tamanho X · Remover`, preço unitário, stepper `− N +`, total à direita;
+com uma unidade, o `−` é a lixeira e tira a linha) ·
 resumo sticky com Subtotal / Frete "calculado no checkout" / Total ·
+`Esvaziar sacola`, que pergunta ali mesmo antes de tirar tudo, sem modal ·
 nota em muted: "O estoque não é reservado. A peça sai da sacola se acabar
 antes do pagamento."
 
@@ -182,6 +190,10 @@ opções de frete como radios de fio. Pagamento: bloco da Stripe com nota
 "Os dados do cartão são digitados no campo da Stripe. A AVESSO não recebe
 nem armazena o número." Revisão: itens compactos + totais. CTA:
 `Finalizar pedido — R$ 522,30`.
+Quando o pedido pode ter sido criado sem que a resposta chegasse (504, ou 409
+com a sacola já vazia e nenhuma peça em falta), o CTA dá lugar a "O pedido pode
+ter sido criado. Confira em Meus pedidos antes de tentar de novo." e ao botão
+`Ver meus pedidos`.
 
 **08 — Pedido recebido**: as duas variantes ficam lado a lado no canvas.
 *Aguardando*: `Pedido #A3F2-91C4` em meta, h1 `Recebemos seu pedido`,
@@ -215,7 +227,12 @@ proporção (4:5 em produto, 16:9 no hero), e o rótulo sai.
 
 O backend guarda `imageUrls` como URLs simples: não há upload. Enquanto
 não houver foto, mantenha o bloco de cor — é melhor que um ícone de
-imagem quebrada, e mantém o layout honesto.
+imagem quebrada, e mantém o layout honesto. O mesmo vale para a foto que não
+carrega e para a que está em um host não liberado (`NEXT_PUBLIC_IMAGE_HOSTS`).
+
+Na PDP a pilha tem sempre três posições: as fotos entram na ordem do painel, e
+a posição sem foto fica com o bloco. Em tela estreita, a primeira imagem vem
+antes do nome e as outras duas depois do painel de compra.
 
 ---
 
@@ -266,6 +283,10 @@ Bandeiras: Visa · Mastercard · Elo · Pix · Boleto
 - Botões são verbos: `Adicionar à sacola`, `Finalizar pedido`, `Calcular frete`.
 - Erro diz o que aconteceu e o que foi feito, nessa ordem.
 - Nada de lorem ipsum.
+- Catálogo fora do ar não é erro do cliente: no lugar das peças entram `As peças
+  não carregaram`, a promessa de que a página tenta de novo sozinha, a barra de
+  espera durante a tentativa e um botão secundário `Tentar de novo`. O resto da
+  página continua de pé.
 
 ## 7. Proibido
 

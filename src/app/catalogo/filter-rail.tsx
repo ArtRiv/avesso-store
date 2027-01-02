@@ -1,5 +1,4 @@
-import Link from "next/link";
-
+import { FilterLink } from "@/components/filter-navigation";
 import { cn } from "@/lib/utils";
 import type { Category } from "@/lib/catalog";
 import {
@@ -84,7 +83,7 @@ function RailRow({
 }) {
   return (
     <li className="border-b border-hairline">
-      <Link
+      <FilterLink
         href={href}
         aria-current={active ? "true" : undefined}
         className={cn(
@@ -98,7 +97,7 @@ function RailRow({
         <span className="font-mono text-[12px] leading-[1.4] text-muted">
           {count}
         </span>
-      </Link>
+      </FilterLink>
     </li>
   );
 }

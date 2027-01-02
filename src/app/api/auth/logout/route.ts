@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 
-import { apiAs } from "@/lib/api/client";
+import { apiAs, BRIEF_MS } from "@/lib/api/client";
 import { noContent } from "@/lib/auth/api-response";
 import {
   clearSession,
@@ -29,7 +29,7 @@ export async function POST() {
 
   if (accessToken && refreshToken) {
     try {
-      await apiAs(accessToken).POST("/auth/logout", {
+      await apiAs(accessToken, BRIEF_MS).POST("/auth/logout", {
         body: { refreshToken },
       });
     } catch {

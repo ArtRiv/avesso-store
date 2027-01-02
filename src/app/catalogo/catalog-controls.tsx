@@ -1,15 +1,19 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useOptimistic } from "react";
 
+import { useFilterNavigation } from "@/components/filter-navigation";
+import { FittedSelect } from "@/components/fitted-select";
 import { ChevronIcon, SearchIcon } from "@/components/icons";
 import {
   catalogHref,
+  SEARCH_MAX_LENGTH,
   SORTS,
   type CatalogFilters,
   type SortValue,
 } from "@/lib/catalog-filters";
+import { useLiveSearch } from "@/lib/use-live-search";
 
 /**
  * Controles do catálogo: campo de busca e seletor de ordenação.
@@ -19,23 +23,50 @@ import {
  */
 export function CatalogControls({ filters }: { filters: CatalogFilters }) {
   const router = useRouter();
-  const [search, setSearch] = useState(filters.search ?? "");
+  const { pending, start } = useFilterNavigation();
+  // What has been asked for, which is ahead of `filters` while a page is on its
+  // way. Each change builds on it, so a search and a sort in quick succession
+  // both count, and the select shows the choice at once.
+  const [asked, setAsked] = useOptimistic(filters);
+
+  function change(
+    changes: Partial<CatalogFilters>,
+    navigate: typeof router.push = router.push,
+  ) {
+    start(() => {
+      setAsked({ ...asked, ...changes });
+      navigate(catalogHref(asked, changes), { scroll: false });
+    });
+  }
+
+  const { value, setValue, searchNow } = useLiveSearch({
+    committed: filters.search ?? "",
+    pending,
+    // One step in the history per search, not one per pause in the typing:
+    // back leaves the search instead of undoing it letter by letter.
+    commit: (term) =>
+      change(
+        { search: term || null },
+        filters.search ? router.replace : router.push,
+      ),
+  });
 
   return (
-    <div className="flex items-center gap-6">
+    <div className="flex flex-col gap-4 md:flex-row md:items-center md:gap-6">
       <form
         role="search"
-        className="flex h-12 w-[280px] items-center gap-3 rounded-[2px] border border-hairline bg-paper px-4 focus-within:border-ink"
+        className="flex h-12 items-center gap-3 rounded-[2px] border border-hairline bg-paper px-4 focus-within:border-ink md:w-[280px]"
         onSubmit={(event) => {
           event.preventDefault();
-          router.push(catalogHref(filters, { search: search.trim() || null }));
+          searchNow();
         }}
       >
         <SearchIcon className="shrink-0 text-muted" />
         <input
           type="search"
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
+          maxLength={SEARCH_MAX_LENGTH}
+          value={value}
+          onChange={(event) => setValue(event.target.value)}
           placeholder="Buscar por nome"
           aria-label="Buscar por nome"
           className="h-full w-full min-w-0 bg-transparent text-[14px] text-ink outline-none placeholder:text-muted"
@@ -46,24 +77,16 @@ export function CatalogControls({ filters }: { filters: CatalogFilters }) {
         <label htmlFor="catalog-sort" className="text-muted">
           Ordenar
         </label>
-        <select
+        <FittedSelect
           id="catalog-sort"
-          value={filters.sort}
+          options={SORTS}
+          value={asked.sort}
           onChange={(event) =>
-            router.push(
-              catalogHref(filters, { sort: event.target.value as SortValue }),
-            )
+            change({ sort: event.target.value as SortValue })
           }
-          // The chevron beside it is the design's, so the browser's own arrow
-          // is removed rather than shown twice.
-          className="type-meta appearance-none bg-transparent pr-6 text-ink outline-none"
-        >
-          {SORTS.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
+          className="type-meta text-ink"
+          boxClassName="max-md:flex-1"
+        />
         <ChevronIcon className="pointer-events-none absolute right-4" />
       </div>
     </div>

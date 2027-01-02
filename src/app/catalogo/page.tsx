@@ -1,9 +1,16 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 
+import {
+  FilterLink,
+  FilterNavigationProvider,
+  FilterResults,
+  FilterWaitBar,
+} from "@/components/filter-navigation";
+import { CatalogUnavailable } from "@/components/catalog-unavailable";
 import { ProductTile } from "@/components/product-tile";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
+import { nullWhenDown } from "@/lib/api/unavailable";
 import { cn } from "@/lib/utils";
 import { countProducts, listCategories, listProducts } from "@/lib/catalog";
 import {
@@ -32,6 +39,89 @@ export const metadata: Metadata = {
 export default async function CatalogPage(props: PageProps<"/catalogo">) {
   const filters = parseFilters(await props.searchParams);
 
+  const catalog = await nullWhenDown(readCatalog(filters));
+
+  if (!catalog) {
+    return (
+      <>
+        <SiteHeader />
+        <main className="flex flex-1 flex-col gap-12 px-6 pt-12 pb-24 md:px-12 lg:px-24 lg:pt-16">
+          <h1 className="text-h1">Catálogo</h1>
+          <CatalogUnavailable />
+        </main>
+        <SiteFooter />
+      </>
+    );
+  }
+
+  const { page, scopedCategories, totalCount, bandCounts } = catalog;
+  const lastPage = Math.max(1, Math.ceil(page.total / PER_PAGE));
+
+  return (
+    <>
+      <SiteHeader />
+
+      <main className="flex flex-1 flex-col">
+        <FilterNavigationProvider>
+          <div className="flex flex-col gap-8 px-6 pt-12 md:px-12 lg:px-24 lg:pt-16">
+            <h1 className="text-h1">Catálogo</h1>
+
+            <div className="flex flex-col gap-4 border-t border-b border-hairline py-4 lg:flex-row lg:items-center lg:justify-between">
+              <p role="status" className="type-meta">
+                {page.total} {page.total === 1 ? "peça" : "peças"}
+              </p>
+              <CatalogControls filters={filters} />
+            </div>
+          </div>
+
+          <FilterWaitBar
+            label="Atualizando as peças"
+            // Over the hairline under the controls, not below it.
+            className="-mt-px mx-6 md:mx-12 lg:mx-24"
+          />
+
+          <div className="grid grid-cols-1 gap-12 px-6 pt-12 pb-24 md:px-12 lg:grid-cols-[3fr_9fr] lg:gap-16 lg:px-24">
+            <FilterRail
+              filters={filters}
+              categories={scopedCategories}
+              totalCount={totalCount}
+              bandCounts={bandCounts}
+            />
+
+            <FilterResults className="flex flex-col gap-16">
+              {page.items.length > 0 ? (
+                <div className="grid grid-cols-2 gap-x-6 gap-y-12 md:grid-cols-3 lg:grid-cols-4">
+                  {page.items.map((product) => (
+                    <ProductTile
+                      key={product.id}
+                      slug={product.slug}
+                      name={product.name}
+                      priceCents={product.priceCents}
+                      stockQuantity={product.stockQuantity}
+                      imageUrls={product.imageUrls}
+                      sizes="(min-width: 1024px) 16vw, (min-width: 768px) 30vw, 50vw"
+                    />
+                  ))}
+                </div>
+              ) : (
+                <EmptyResult filters={filters} />
+              )}
+
+              {page.total > 0 ? (
+                <Pagination filters={filters} page={filters.page} lastPage={lastPage} />
+              ) : null}
+            </FilterResults>
+          </div>
+        </FilterNavigationProvider>
+      </main>
+
+      <SiteFooter />
+    </>
+  );
+}
+
+/** Everything the screen counts and lists. It is shown whole or not at all. */
+async function readCatalog(filters: CatalogFilters) {
   const [page, categories, totalCount, bandCounts] = await Promise.all([
     listProducts(toProductQuery(filters)),
     listCategories(),
@@ -41,60 +131,12 @@ export default async function CatalogPage(props: PageProps<"/catalogo">) {
     countBands(filters),
   ]);
 
-  const scopedCategories = await scopeCategoryCounts(filters, categories);
-  const lastPage = Math.max(1, Math.ceil(page.total / PER_PAGE));
-
-  return (
-    <>
-      <SiteHeader />
-
-      <main className="flex flex-1 flex-col">
-        <div className="flex flex-col gap-8 px-24 pt-16">
-          <h1 className="text-h1">Catálogo</h1>
-
-          <div className="flex items-center justify-between border-t border-b border-hairline py-4">
-            <p className="type-meta">
-              {page.total} {page.total === 1 ? "peça" : "peças"}
-            </p>
-            <CatalogControls filters={filters} />
-          </div>
-        </div>
-
-        <div className="grid grid-cols-[3fr_9fr] gap-16 px-24 pt-12 pb-24">
-          <FilterRail
-            filters={filters}
-            categories={scopedCategories}
-            totalCount={totalCount}
-            bandCounts={bandCounts}
-          />
-
-          <div className="flex flex-col gap-16">
-            {page.items.length > 0 ? (
-              <div className="grid grid-cols-4 gap-x-6 gap-y-12">
-                {page.items.map((product) => (
-                  <ProductTile
-                    key={product.id}
-                    slug={product.slug}
-                    name={product.name}
-                    priceCents={product.priceCents}
-                    stockQuantity={product.stockQuantity}
-                  />
-                ))}
-              </div>
-            ) : (
-              <EmptyResult filters={filters} />
-            )}
-
-            {page.total > 0 ? (
-              <Pagination filters={filters} page={filters.page} lastPage={lastPage} />
-            ) : null}
-          </div>
-        </div>
-      </main>
-
-      <SiteFooter />
-    </>
-  );
+  return {
+    page,
+    totalCount,
+    bandCounts,
+    scopedCategories: await scopeCategoryCounts(filters, categories),
+  };
 }
 
 function EmptyResult({ filters }: { filters: CatalogFilters }) {
@@ -106,12 +148,12 @@ function EmptyResult({ filters }: { filters: CatalogFilters }) {
           ? `Não encontramos nada para “${filters.search}”. A busca olha só o nome da peça.`
           : "Nenhuma peça se encaixa nessa combinação de categoria e faixa de preço."}
       </p>
-      <Link
+      <FilterLink
         href="/catalogo"
         className="type-meta text-rust outline-none hover:underline focus-visible:outline-1 focus-visible:outline-ink focus-visible:outline-offset-2"
       >
         Ver as doze peças
-      </Link>
+      </FilterLink>
     </div>
   );
 }
@@ -141,7 +183,7 @@ function Pagination({
       <ul className="flex gap-2">
         {pages.map((number) => (
           <li key={number}>
-            <Link
+            <FilterLink
               href={catalogHref(filters, { page: number })}
               aria-current={number === page ? "page" : undefined}
               className={cn(
@@ -153,7 +195,7 @@ function Pagination({
               )}
             >
               {number}
-            </Link>
+            </FilterLink>
           </li>
         ))}
       </ul>
@@ -181,12 +223,12 @@ function Step({
   }
 
   return (
-    <Link
+    <FilterLink
       href={href}
       className="outline-none hover:text-rust focus-visible:outline-1 focus-visible:outline-ink focus-visible:outline-offset-2"
     >
       {label}
-    </Link>
+    </FilterLink>
   );
 }
 

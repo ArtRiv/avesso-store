@@ -15,6 +15,9 @@ import type { ProductQuery, ProductSort } from "@/lib/catalog";
  */
 export const PER_PAGE = 12;
 
+/** The longest search `GET /products` takes. */
+export const SEARCH_MAX_LENGTH = 200;
+
 /** URL value → what the API calls it. Ordered as the design lists them. */
 export const SORTS = [
   { value: "recentes", label: "Mais recentes", api: "newest" },
@@ -94,7 +97,8 @@ export function parseFilters(raw: RawParams): CatalogFilters {
 
   return {
     category: one(raw, "categoria"),
-    search: one(raw, "busca"),
+    // The field stops here; an address typed by hand does not.
+    search: one(raw, "busca")?.slice(0, SEARCH_MAX_LENGTH) ?? null,
     sort: SORTS.some((option) => option.value === sort)
       ? (sort as SortValue)
       : "recentes",

@@ -194,12 +194,14 @@ export default function StyleTilePage() {
                 name="Camiseta Pesada Off-White"
                 priceCents={14990}
                 stockQuantity={24}
+                sizes="25vw"
               />
               <ProductTile
                 slug="camiseta-listrada-marinho"
                 name="Camiseta Listrada Marinho"
                 priceCents={16990}
                 stockQuantity={0}
+                sizes="25vw"
               />
             </div>
           </div>

@@ -148,7 +148,7 @@ sem `Back office` até sair e entrar de novo.
 
 ---
 
-### FE-2 · `frontend` · Fotos de produto aparecem na loja
+### FE-2 · ✅ feito · Fotos de produto aparecem na loja
 
 Não saiu de comentário: saiu da conferência do código, e é a maior lacuna
 aberta. **Hoje dá para salvar URLs de imagem no painel e não ver nenhuma na
@@ -173,9 +173,25 @@ editor. A API guarda `imageUrls` como lista de strings e não hospeda nada.
 na sacola e na linha do pedido; uma peça sem foto continua exatamente como
 hoje, sem buraco no layout.
 
+**Feito. Falta só o que é do dono: escolher as fotos e colar as URLs no
+painel.** O que vale registrar:
+
+- **Onde as fotos moram.** Só nos hosts de `NEXT_PUBLIC_IMAGE_HOSTS`, no
+  build; para o Supabase Storage, o host do projeto. O
+  `next/image` derruba a página inteira com um host que não conhece, então a
+  loja confere antes: host fora da lista vira bloco de cor, e o painel avisa ao
+  lado da URL.
+- **Sacola e pedido não trazem `imageUrls`.** A foto vem de
+  `GET /products/{id}`, uma leitura por peça, com o cache curto do catálogo. Se
+  a leitura falha, fica o bloco de cor. O checkout também ganhou as fotos.
+- **A PDP usa as três primeiras.** A API aceita vinte; da quarta em diante elas
+  ficam salvas e não aparecem.
+- Home, catálogo e PDP passaram a caber em 375px, para a foto ter tamanho
+  certo no celular.
+
 ---
 
-### FE-3 · `frontend` · Sacola: a lixeira no lugar do `−`, e esvaziar
+### FE-3 · ✅ feito · Sacola: a lixeira no lugar do `−`, e esvaziar
 
 > "quando só tem uma únidade do item eu imaginei que o - fosse excluir o item
 > da minha sacola, é o que geralmente acontece. Então ao invés de desabilitar o
@@ -188,17 +204,20 @@ hoje, sem buraco no layout.
 **O que fazer.** Na linha da sacola, quando a quantidade é 1, o `−` vira a
 lixeira e remove a linha. E um `Esvaziar sacola` no resumo.
 
-**Cuidado.** Não existe rota que esvazie a sacola de uma vez — é
-`DELETE /cart/items/{variantId}` por linha. Fazer N requisições em paralelo é
-aceitável para uma sacola de loja de roupa, mas **peça confirmação antes**:
-esvaziar é destrutivo e não tem desfazer.
+**Cuidado.** Esvaziar é destrutivo e não tem desfazer: **peça confirmação
+antes**.
 
 **Arquivos.** `src/app/sacola/cart-view.tsx`, `src/components/admin-icons.tsx`
 já tem o `TrashIcon` — reuse, não redesenhe.
 
+**Feito.** `Esvaziar sacola` é um `DELETE /cart` só. A confirmação aparece no
+próprio resumo, com o foco em `Manter`. Quando a última linha sai, o foco vai
+para o título da sacola vazia e a mudança é anunciada. A sacola e a sacola
+vazia passaram a caber em 375px.
+
 ---
 
-### FE-4 · `frontend` · PDP: o feedback de adicionar, o aviso de tamanho, o badge
+### FE-4 · ✅ feito · PDP: o feedback de adicionar, o aviso de tamanho, o badge
 
 Três comentários da mesma tela.
 
@@ -227,9 +246,16 @@ Três comentários da mesma tela.
 
 **Cuidado com o §7.** Nada de sombra e nada de canto arredondado no tooltip.
 
+**Feito.** O número no botão é o da sacola de verdade, por tamanho, e continua
+certo depois de recarregar a página. O tooltip abre com o mouse, com o foco do
+teclado e com um toque, e o leitor de tela lê o texto com o botão. Para isso o
+botão sem tamanho deixou de ser `disabled` e passou a `aria-disabled`: um botão
+desabilitado não recebe foco nem hover, e não tem como explicar o que falta. O
+badge encolheu no próprio `Badge`, então vale em qualquer coluna.
+
 ---
 
-### FE-5 · `frontend` · Catálogo: buscar sem Enter, e o seletor de ordenação
+### FE-5 · ✅ feito · Catálogo: buscar sem Enter, e o seletor de ordenação
 
 > "Funciona mas tenho que apertar Enter, o meu natural foi digitar e esperar
 > trocar, acho que é interessante colocar um deferred ai"
@@ -253,9 +279,21 @@ menu do Radix. Vale o custo? É a única decisão desta entrada.
 
 Vale para os dois lugares: o catálogo da loja e o painel.
 
+**Feito, nos dois lugares.** O que vale registrar:
+
+- **O `select` continua nativo** (D-2). O que foi corrigido é o rótulo cortado:
+  a largura sai do maior rótulo, medido na tipografia em que ele é desenhado, e
+  com folga. Por isso o controle também não muda de tamanho entre uma escolha e
+  outra. A largura do menu que abre fica como o navegador desenha.
+- **A busca espera 350 ms de pausa.** Foco, cursor e as letras digitadas
+  enquanto a resposta vem não se perdem, e o Enter continua valendo. O botão de
+  voltar sai da busca de uma vez, em vez de desfazer letra por letra.
+- Busca e ordenação feitas em seguida valem as duas: cada mudança parte do que
+  já foi pedido, e não do que está na tela.
+
 ---
 
-### FE-6 · `frontend` · Um estado de carregamento na troca de filtro
+### FE-6 · ✅ feito · Um estado de carregamento na troca de filtro
 
 > "Funciona, só que leva um tempinho, o que não tem problema, as vezes ser
 > instantaneo não é tão legal também, mas eu gostaria que tivesse pelo menos um
@@ -275,6 +313,14 @@ spinner**, sem exceção. O que a loja tem é a barra de espera da §2 — trilh
 `src/components/wait-bar.tsx` e já é usada na confirmação do pagamento. É a
 peça certa. Um skeleton cinza também serve para tabela, desde que seja bloco
 hairline e não retângulo arredondado pulsando.
+
+**Feito com a barra de espera, e sem `loading.tsx`.** Um `loading.tsx` troca a
+página inteira pelo estado de carga, e com ela o campo em que a pessoa está
+digitando. Aqui o resultado antigo fica na tela, mais claro, até o novo chegar.
+Catálogo, produtos, pedidos e relatórios usam a mesma peça,
+`src/components/filter-navigation.tsx`: um filtro novo entra por `FilterLink` ou
+por `useFilterNavigation`, e a barra já responde por ele. A busca de pedidos,
+que recarregava a página, passou a funcionar como a de produtos.
 
 ---
 
@@ -439,7 +485,7 @@ complemento sempre.
 
 ---
 
-### D-2 · `decidir` · O menu de ordenação nativo vira Radix?
+### D-2 · ✅ decidido · O menu de ordenação nativo vira Radix?
 
 Sub-decisão da **FE-5**, isolada aqui porque troca uma escolha deliberada. A
 largura do popup de um `<select>` nativo não é estilizável. Atender "que ele
@@ -447,6 +493,9 @@ cobrisse o width inteiro do botão" exige um menu do Radix, e aí a loja assume
 teclado, leitor de tela e comportamento em celular que hoje vêm de graça.
 
 A primeira metade do pedido — não cortar o rótulo — resolve-se sem trocar nada.
+
+**Decidido: fica nativo.** Teclado, leitor de tela e celular certos valem mais
+que a largura do menu aberto. O rótulo cortado foi corrigido na FE-5.
 
 ---
 

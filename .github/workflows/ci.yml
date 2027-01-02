@@ -58,21 +58,11 @@ jobs:
       - name: Unit tests
         run: pnpm test
 
-      # The home page is prerendered, so the build calls the API. The mock
-      # stands in, and curl waits for its port instead of guessing with a sleep.
-      # It is stopped afterwards because Playwright starts its own on the same
-      # port and, under CI, refuses to reuse one.
-      - name: Build
-        env:
-          API_URL: http://localhost:3099
-        run: |
-          node e2e/mock-backend.mjs &
-          mock=$!
-          trap 'kill "$mock"' EXIT
-          curl --silent --show-error --fail --output /dev/null \
-            --retry 30 --retry-delay 1 --retry-connrefused \
-            http://localhost:3099/health
-          pnpm build
+      # Builds against an API that accepts connections and never answers, then
+      # starts the store on it: pages have to answer, and to recover once the
+      # mock takes over the same port.
+      - name: Build, and survive an outage
+        run: pnpm test:outage
 
       # Chromium only: it is the single project in playwright.config.ts.
       - name: Install Chromium

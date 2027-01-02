@@ -25,3 +25,6 @@ export const SESSION_COOKIE = "av_session";
  * drift apart.
  */
 export const PROFILE_COOKIE = "av_profile";
+
+/** Set for a moment after a renewal could not be done: the proxy waits. */
+export const PAUSE_COOKIE = "av_pause";

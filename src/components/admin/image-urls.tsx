@@ -5,6 +5,7 @@ import { useState } from "react";
 import { PlusIcon, TrashIcon } from "@/components/admin-icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { isAllowedImageUrl } from "@/lib/image-hosts";
 
 /**
  * The product's photographs, as the API stores them: a list of plain URLs.
@@ -101,6 +102,15 @@ export function ImageUrls({
                 <span className="font-mono text-[11px] break-all text-muted">
                   {url}
                 </span>
+                {/* The thumbnail here is a plain <img> and loads from anywhere,
+                    so without this line the panel would show a photo that the
+                    store quietly does not. */}
+                {isAllowedImageUrl(url) ? null : (
+                  <span className="text-[12px] text-clay">
+                    A loja não aceita fotos deste endereço. No lugar dela
+                    aparece o bloco de cor.
+                  </span>
+                )}
               </div>
 
               <div className="flex shrink-0 flex-col gap-1">

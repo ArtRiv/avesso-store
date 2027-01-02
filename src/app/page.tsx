@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { CatalogUnavailable } from "@/components/catalog-unavailable";
 import { ProductTile } from "@/components/product-tile";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
@@ -8,6 +9,7 @@ import { TextLink } from "@/components/text-link";
 import { ToneBlock } from "@/components/tone-block";
 import { Button } from "@/components/ui/button";
 import { siteConfig } from "@/config/site";
+import { nullWhenDown } from "@/lib/api/unavailable";
 import { countProducts, listCategories } from "@/lib/catalog";
 import { pickFeatured } from "@/lib/featured";
 
@@ -21,11 +23,11 @@ export const metadata: Metadata = {
  * Server Component: dados de produtos em destaque e categorias são lidos no servidor.
  */
 export default async function HomePage() {
-  const [featured, categories, total] = await Promise.all([
-    pickFeatured(),
-    listCategories(),
-    countProducts(),
-  ]);
+  // All three or none: the same API answers them, so one notice covers all.
+  const catalog = await nullWhenDown(
+    Promise.all([pickFeatured(), listCategories(), countProducts()]),
+  );
+  const [featured, categories, total] = catalog ?? [[], [], null];
 
   return (
     <>
@@ -54,9 +56,11 @@ export default async function HomePage() {
             <h2 className="text-h2">Em destaque</h2>
             {/* One of the four places §1 allows rust. */}
             <TextLink href="/catalogo" className="type-meta text-rust">
-              Ver as {total} peças
+              {total === null ? "Ver o catálogo" : `Ver as ${total} peças`}
             </TextLink>
           </div>
+
+          {catalog ? null : <CatalogUnavailable />}
 
           <div className="grid grid-cols-1 gap-x-6 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
             {featured.map((product) => (
@@ -66,13 +70,15 @@ export default async function HomePage() {
                 name={product.name}
                 priceCents={product.priceCents}
                 stockQuantity={product.stockQuantity}
+                imageUrls={product.imageUrls}
+                sizes="(min-width: 1024px) 30vw, (min-width: 640px) 50vw, 100vw"
               />
             ))}
           </div>
         </section>
 
         <section className="px-6 md:px-12 lg:px-24">
-          <div className="grid grid-cols-2 border-t border-b border-hairline md:grid-cols-4">
+          <div className="grid grid-cols-2 border-t border-b border-hairline empty:hidden md:grid-cols-4">
             {categories.map((category) => (
               <Link
                 key={category.id}

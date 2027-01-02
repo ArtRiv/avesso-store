@@ -21,12 +21,15 @@
  * refresh token é de uso único, chamadas simultâneas causariam invalidação
  * indevida da sessão do usuário.
  */
-let inFlightRefresh: Promise<boolean> | null = null;
+let inFlightRefresh: Promise<Response> | null = null;
 
-function refreshOnce(): Promise<boolean> {
+const NO_CONNECTION = "Não conseguimos falar com o servidor. Tente de novo.";
+
+function refreshOnce(): Promise<Response> {
   inFlightRefresh ??= fetch("/api/auth/refresh", { method: "POST" })
-    .then((response) => response.ok)
-    .catch(() => false)
+    // A lost connection is an answer too: thrown, it would look to the caller
+    // like its own call failing halfway.
+    .catch(() => Response.json({ error: NO_CONNECTION }, { status: 503 }))
     .finally(() => {
       inFlightRefresh = null;
     });
@@ -40,6 +43,16 @@ export class SessionEndedError extends Error {
     super("A sessão expirou. Entre novamente.");
     this.name = "SessionEndedError";
   }
+}
+
+const unrenewed = new WeakSet<Response>();
+
+/**
+ * Whether this answer is the refresh's rather than the call's own: the call
+ * was turned away before it did anything.
+ */
+export function renewalFailed(response: Response): boolean {
+  return unrenewed.has(response);
 }
 
 /**
@@ -60,8 +73,19 @@ export async function apiFetch(
     return first;
   }
 
-  if (!(await refreshOnce())) {
+  const refreshed = await refreshOnce();
+
+  if (refreshed.status === 401) {
     throw new SessionEndedError();
+  }
+
+  // Anything else that is not success says nothing about the session. The
+  // caller gets that answer, a copy each since several may be waiting on it.
+  if (!refreshed.ok) {
+    const answer = refreshed.clone();
+    unrenewed.add(answer);
+
+    return answer;
   }
 
   const second = await fetch(path, init);

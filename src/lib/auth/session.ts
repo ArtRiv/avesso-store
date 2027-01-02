@@ -6,6 +6,7 @@ import { apiAs } from "@/lib/api/client";
 
 import {
   hasSessionMarker,
+  PAUSE_COOKIE,
   readAccessToken,
   readProfile,
   type SessionProfile,
@@ -42,6 +43,20 @@ export async function hasSession(): Promise<boolean> {
 }
 
 /**
+ * A session that is there but could not be renewed a moment ago. A page that
+ * needs a token says so, rather than asking the customer to sign in again.
+ */
+export async function sessionPaused(): Promise<boolean> {
+  const store = await cookies();
+
+  return (
+    store.has(PAUSE_COOKIE) &&
+    hasSessionMarker(store) &&
+    !readAccessToken(store)
+  );
+}
+
+/**
  * Who is signed in, as far as this app was told at sign-in — or null, both for
  * a visitor with no session and for a session that predates the profile cookie.
  *
@@ -68,14 +83,15 @@ export class SessionExpiredError extends Error {
 /**
  * An API client bound to the current customer, or null when nobody is signed
  * in. For pages that show more when there is a session and still render when
- * there is not — the header's sacola count, for one.
+ * there is not — the header's sacola count, for one, which also passes a
+ * shorter limit than the default.
  */
-export async function customerApi(): Promise<ReturnType<
-  typeof apiAs
-> | null> {
+export async function customerApi(
+  limitMs?: number,
+): Promise<ReturnType<typeof apiAs> | null> {
   const token = await getAccessToken();
 
-  return token ? apiAs(token) : null;
+  return token ? apiAs(token, limitMs) : null;
 }
 
 /**

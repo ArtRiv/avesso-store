@@ -93,6 +93,8 @@ sequenceDiagram
 
 ```
 
+**Renovação da sessão.** O proxy (em navegações) e o cliente do navegador (após um 401) renovam o token em `/api/auth/refresh`. A sessão só termina quando a API responde 401 à renovação. Nas outras falhas (429, 5xx, tempo esgotado) os cookies ficam, o navegador recebe a resposta da falha e uma navegação ganha o cookie `av_pause`, por 30 segundos, durante os quais o proxy não tenta de novo e as páginas do cliente pedem um instante.
+
 ---
 
 ## 3. Ciclo de Vida do Pedido & Fluxo de Integrações (Order Lifecycle)

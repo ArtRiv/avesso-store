@@ -9,13 +9,15 @@ import {
   Tr,
 } from "@/components/admin/page-parts";
 import { StatusChip } from "@/components/admin/status-chip";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { FilterLink, FilterResults } from "@/components/filter-navigation";
 import { requireAdminApi } from "@/lib/admin/session";
 import { ADMIN_ORDER_LABEL, ADMIN_ORDER_TONE } from "@/lib/admin/status";
 import { unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import { formatBRL, formatOrderRef } from "@/lib/format";
+
+import { OrderSearch } from "./order-search";
+import { ordersHref } from "./orders-href";
 
 type Order = components["schemas"]["OrderResponse"];
 type OrderStatus = Order["status"];
@@ -77,7 +79,7 @@ export default async function OrdersPage({
       <PageHeader
         title="Pedidos"
         meta={
-          <span className="type-meta text-muted">
+          <span role="status" className="type-meta text-muted">
             {data.total} {data.total === 1 ? "pedido" : "pedidos"}
             {status ? ` em ${ADMIN_ORDER_LABEL[status].toLowerCase()}` : ""}
             {search ? ` para "${search}"` : ""}
@@ -88,7 +90,7 @@ export default async function OrdersPage({
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <nav aria-label="Filtrar por status" className="flex flex-wrap gap-2">
           <StatusChip
-            href={search ? `/admin/pedidos?search=${encodeURIComponent(search)}` : "/admin/pedidos"}
+            href={ordersHref({ status: null, search })}
             active={status === null}
           >
             Todos ({data.statusCounts.all})
@@ -96,7 +98,7 @@ export default async function OrdersPage({
           {STATUSES.map((value) => (
             <StatusChip
               key={value}
-              href={`/admin/pedidos?status=${value}${search ? `&search=${encodeURIComponent(search)}` : ""}`}
+              href={ordersHref({ status: value, search })}
               active={status === value}
               tone={ADMIN_ORDER_TONE[value]}
             >
@@ -105,114 +107,96 @@ export default async function OrdersPage({
           ))}
         </nav>
 
-        <form method="GET" action="/admin/pedidos" className="flex items-center gap-2">
-          {status ? <input type="hidden" name="status" value={status} /> : null}
-          <Input
-            name="search"
-            defaultValue={search}
-            placeholder="Buscar por nº ou cliente..."
-            inputSize="admin"
-            className="w-56 font-mono text-[13px]"
-          />
-          <Button type="submit" variant="secondary" size="admin">
-            Buscar
-          </Button>
-          {search ? (
-            <Link
-              href={status ? `/admin/pedidos?status=${status}` : "/admin/pedidos"}
-              className="type-meta text-[11px] text-muted hover:text-rust"
-            >
-              Limpar
-            </Link>
-          ) : null}
-        </form>
+        <OrderSearch status={status} search={search} />
       </div>
 
-      <TableFrame>
-        <thead>
-          <Tr>
-            <Th className="w-[140px]">Pedido</Th>
-            <Th>Cliente</Th>
-            <Th>Itens</Th>
-            <Th className="w-[150px]">Status</Th>
-            <Th className="w-[130px] text-right">Total</Th>
-            <Th className="w-[120px] text-right">Data</Th>
-          </Tr>
-        </thead>
-        <tbody>
-          {data.items.length === 0 ? (
-            <EmptyRow colSpan={6}>
-              {search
-                ? `Nenhum pedido encontrado para "${search}".`
-                : status
-                  ? `Nenhum pedido em ${ADMIN_ORDER_LABEL[status].toLowerCase()}.`
-                  : "Nenhum pedido ainda."}
-            </EmptyRow>
-          ) : (
-            data.items.map((order) => (
-              <Tr key={order.id}>
-                <Td>
-                  <Link
-                    href={`/admin/pedidos/${order.id}`}
-                    className="font-mono text-[14px] tabular-nums hover:text-rust"
+      <FilterResults className="flex flex-col gap-7">
+        <TableFrame>
+          <thead>
+            <Tr>
+              <Th className="w-[140px]">Pedido</Th>
+              <Th>Cliente</Th>
+              <Th>Itens</Th>
+              <Th className="w-[150px]">Status</Th>
+              <Th className="w-[130px] text-right">Total</Th>
+              <Th className="w-[120px] text-right">Data</Th>
+            </Tr>
+          </thead>
+          <tbody>
+            {data.items.length === 0 ? (
+              <EmptyRow colSpan={6}>
+                {search
+                  ? `Nenhum pedido encontrado para "${search}".`
+                  : status
+                    ? `Nenhum pedido em ${ADMIN_ORDER_LABEL[status].toLowerCase()}.`
+                    : "Nenhum pedido ainda."}
+              </EmptyRow>
+            ) : (
+              data.items.map((order) => (
+                <Tr key={order.id}>
+                  <Td>
+                    <Link
+                      href={`/admin/pedidos/${order.id}`}
+                      className="font-mono text-[14px] tabular-nums hover:text-rust"
+                    >
+                      #{formatOrderRef(order.id)}
+                    </Link>
+                  </Td>
+                  <Td>
+                    <Buyer buyer={order.buyer} />
+                  </Td>
+                  <Td className="text-[14px] leading-snug text-muted">
+                    <Items items={order.items} />
+                  </Td>
+                  <Td>
+                    <StatusChip
+                      as="span"
+                      active={false}
+                      tone={ADMIN_ORDER_TONE[order.status]}
+                      compact
+                    >
+                      {ADMIN_ORDER_LABEL[order.status]}
+                    </StatusChip>
+                  </Td>
+                  <Td
+                    className={`text-right font-mono text-[14px] tabular-nums ${
+                      order.status === "CANCELLED" || order.status === "REFUNDED"
+                        ? "text-muted"
+                        : ""
+                    }`}
                   >
-                    #{formatOrderRef(order.id)}
-                  </Link>
-                </Td>
-                <Td>
-                  <Buyer buyer={order.buyer} />
-                </Td>
-                <Td className="text-[14px] leading-snug text-muted">
-                  <Items items={order.items} />
-                </Td>
-                <Td>
-                  <StatusChip
-                    as="span"
-                    active={false}
-                    tone={ADMIN_ORDER_TONE[order.status]}
-                    compact
-                  >
-                    {ADMIN_ORDER_LABEL[order.status]}
-                  </StatusChip>
-                </Td>
-                <Td
-                  className={`text-right font-mono text-[14px] tabular-nums ${
-                    order.status === "CANCELLED" || order.status === "REFUNDED"
-                      ? "text-muted"
-                      : ""
-                  }`}
-                >
-                  {formatBRL(order.totalCents)}
-                </Td>
-                <Td className="text-right font-mono text-[13px] tabular-nums text-muted">
-                  {shortDate(order.createdAt)}
-                </Td>
-              </Tr>
-            ))
-          )}
-        </tbody>
-      </TableFrame>
+                    {formatBRL(order.totalCents)}
+                  </Td>
+                  <Td className="text-right font-mono text-[13px] tabular-nums text-muted">
+                    {shortDate(order.createdAt)}
+                  </Td>
+                </Tr>
+              ))
+            )}
+          </tbody>
+        </TableFrame>
 
-      {data.total > 0 ? (
-        <div className="flex items-center justify-between">
-          <span className="type-meta text-muted">
-            Página {data.page} de {lastPage} · {data.total} no total
-          </span>
-          {lastPage > 1 ? (
-            <div className="flex gap-2">
-              {Array.from({ length: lastPage }, (_, i) => i + 1).map((n) => (
-                <PageLink
-                  key={n}
-                  n={n}
-                  current={n === data.page}
-                  status={status}
-                  search={search}
-                />
-              ))}
-            </div>
-          ) : null}
-        </div>
-      ) : null}
+        {data.total > 0 ? (
+          <div className="flex items-center justify-between">
+            <span className="type-meta text-muted">
+              Página {data.page} de {lastPage} · {data.total} no total
+            </span>
+            {lastPage > 1 ? (
+              <div className="flex gap-2">
+                {Array.from({ length: lastPage }, (_, i) => i + 1).map((n) => (
+                  <PageLink
+                    key={n}
+                    n={n}
+                    current={n === data.page}
+                    status={status}
+                    search={search}
+                  />
+                ))}
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+      </FilterResults>
     </>
   );
 }
@@ -274,7 +258,7 @@ function PageLink({
   n: number;
   current: boolean;
   status: OrderStatus | null;
-  search?: string;
+  search: string;
 }) {
   const className = `flex size-9 items-center justify-center border font-mono text-[14px] tabular-nums ${
     current
@@ -287,18 +271,12 @@ function PageLink({
       {n}
     </span>
   ) : (
-    <Link
-      href={{
-        query: {
-          page: n,
-          ...(status ? { status } : {}),
-          ...(search ? { search } : {}),
-        },
-      }}
+    <FilterLink
+      href={ordersHref({ status, search, page: n })}
       className={className}
     >
       {n}
-    </Link>
+    </FilterLink>
   );
 }
 

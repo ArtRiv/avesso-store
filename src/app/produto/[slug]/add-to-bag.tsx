@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import { apiFetch, problemMessage, SessionEndedError } from "@/lib/api/browser";
 import { AuthPanel } from "@/components/auth-panel";
@@ -12,6 +12,10 @@ import { Button } from "@/components/ui/button";
 import type { components } from "@/lib/api/schema";
 
 type Variant = components["schemas"]["ProductVariantResponse"];
+type Cart = components["schemas"]["CartResponse"];
+
+/** Units in the bag, by variant id. */
+type InBag = Readonly<Record<string, number>>;
 
 /**
  * The size selector, now backed by real data.
@@ -32,9 +36,15 @@ type Panel = "none" | "signIn";
 export function AddToBag({
   variants,
   stockQuantity,
+  inBag,
 }: {
   variants: Variant[];
   stockQuantity: number;
+  /**
+   * What the bag held when the server rendered the page, or null when it could
+   * not be read.
+   */
+  inBag: InBag | null;
 }) {
   const router = useRouter();
 
@@ -46,7 +56,21 @@ export function AddToBag({
   const [panel, setPanel] = useState<Panel>("none");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The last count heard of: from the page, or from the answer to an addition,
+  // which stands until the refresh it triggers brings a page that knows.
+  const [bag, setBag] = useState<InBag>(inBag ?? {});
+  const [seen, setSeen] = useState(inBag);
   const [added, setAdded] = useState(false);
+
+  if (inBag !== seen) {
+    setSeen(inBag);
+
+    if (inBag) {
+      setBag(inBag);
+    }
+  }
+
+  const units = selected ? (bag[selected.id] ?? 0) : 0;
 
   const soldOut = stockQuantity <= 0;
   // Once a size is chosen the badge describes that size, which is the number
@@ -78,6 +102,13 @@ export function AddToBag({
         return;
       }
 
+      const cart = (await response.json()) as Cart;
+
+      setBag(
+        Object.fromEntries(
+          cart.items.map((item) => [item.variantId, item.quantity]),
+        ),
+      );
       setAdded(true);
       // The header's sacola count is rendered on the server.
       router.refresh();
@@ -150,19 +181,44 @@ export function AddToBag({
       <div className="flex flex-col gap-4">
         <StockBadge stockQuantity={shownStock} />
 
-        <Button
-          className="w-full"
-          disabled={soldOut || !selected || pending}
-          onClick={() => selected && void addToBag(selected)}
-        >
-          {soldOut
-            ? "Esgotado"
-            : pending
-              ? "Adicionando"
-              : added
-                ? "Na sacola"
-                : "Adicionar à sacola"}
-        </Button>
+        <SizeHint show={!soldOut && !selected}>
+          {(describedBy) => (
+            <Button
+              className="w-full"
+              disabled={soldOut}
+              // Not `disabled` for these two: without a size the button has to
+              // take focus to say why, and during a request it must not lose it.
+              aria-disabled={!selected || pending}
+              aria-describedby={describedBy}
+              onClick={() => {
+                if (selected && !pending) {
+                  void addToBag(selected);
+                }
+              }}
+            >
+              {soldOut ? (
+                "Esgotado"
+              ) : pending ? (
+                "Adicionando"
+              ) : units > 0 ? (
+                <>
+                  Na sacola ({units})
+                  <span className="sr-only">. Adicionar mais uma</span>
+                </>
+              ) : (
+                "Adicionar à sacola"
+              )}
+            </Button>
+          )}
+        </SizeHint>
+
+        <p role="status" className="sr-only">
+          {added && selected && units > 0
+            ? `${units} ${units === 1 ? "unidade" : "unidades"}${
+                sized ? ` do tamanho ${selected.label}` : ""
+              } na sacola.`
+            : ""}
+        </p>
 
         {error ? (
           <p role="alert" className="text-small text-clay">
@@ -170,14 +226,58 @@ export function AddToBag({
           </p>
         ) : null}
 
-        {!soldOut && sized && !selected ? (
-          <p className="text-small text-muted">Escolha um tamanho.</p>
-        ) : null}
-
         <p className="text-small text-muted">
           Frete calculado no checkout a partir do seu CEP.
         </p>
       </div>
+    </div>
+  );
+}
+
+/**
+ * Why the button does nothing yet, as a tooltip over it.
+ *
+ * Hover alone would leave out everyone without a mouse, so focus and a tap open
+ * it as well, Escape closes it, and the button points at the text whether it is
+ * showing or not. It floats above the button, so nothing moves, and on the
+ * right, clear of the stock badge.
+ */
+function SizeHint({
+  show,
+  children,
+}: {
+  show: boolean;
+  children: (describedBy: string | undefined) => React.ReactNode;
+}) {
+  const id = useId();
+  const [open, setOpen] = useState(false);
+
+  return (
+    <div
+      className="relative"
+      onPointerEnter={() => setOpen(true)}
+      onPointerLeave={() => setOpen(false)}
+      onFocus={() => setOpen(true)}
+      onBlur={() => setOpen(false)}
+      onClick={() => setOpen(true)}
+      onKeyDown={(event) => {
+        if (event.key === "Escape") {
+          setOpen(false);
+        }
+      }}
+    >
+      {children(show ? id : undefined)}
+
+      {show ? (
+        <span
+          id={id}
+          role="tooltip"
+          data-open={open}
+          className="text-small absolute right-0 bottom-full bg-ink px-3 py-2 whitespace-nowrap text-paper data-[open=false]:invisible"
+        >
+          Escolha um tamanho.
+        </span>
+      ) : null}
     </div>
   );
 }

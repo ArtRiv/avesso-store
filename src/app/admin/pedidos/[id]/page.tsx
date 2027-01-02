@@ -6,6 +6,7 @@ import { ProductImage } from "@/components/product-image";
 import { requireAdminApi } from "@/lib/admin/session";
 import { ADMIN_ORDER_LABEL, ADMIN_ORDER_TONE } from "@/lib/admin/status";
 import { unwrap } from "@/lib/api/client";
+import { readPhotos } from "@/lib/product-photos";
 import { ApiError } from "@/lib/api/errors";
 import type { components } from "@/lib/api/schema";
 import {
@@ -44,6 +45,18 @@ export default async function OrderDetailPage({
 
     throw error;
   }
+
+  // Asked as the operator: an old order may hold a piece that has since been
+  // archived, and the public catalogue no longer shows those.
+  const photos = await readPhotos(
+    order.items.map((item) => item.productId),
+    async (idOrSlug) =>
+      unwrap(
+        await api.GET("/products/{idOrSlug}", {
+          params: { path: { idOrSlug } },
+        }),
+      ),
+  );
 
   return (
     <>
@@ -94,6 +107,8 @@ export default async function OrderDetailPage({
                     <ProductImage
                       slug={item.productId}
                       name={item.productName}
+                      imageUrls={photos[item.productId]}
+                      sizes="40px"
                       showLabel={false}
                       className="w-10 shrink-0"
                     />

@@ -28,6 +28,9 @@ const buttonVariants = cva(
     // Disabled is a real colour change (§2), not a translucent version of the
     // enabled button: hairline fill, muted label, no border.
     "disabled:pointer-events-none disabled:border-transparent disabled:bg-hairline disabled:text-muted",
+    // The same look for a button that is off but has to stay reachable, to keep
+    // focus or to explain itself. The caller ignores the click.
+    "aria-disabled:cursor-not-allowed aria-disabled:border-transparent aria-disabled:bg-hairline aria-disabled:text-muted aria-disabled:hover:opacity-100",
     // The design has four icons and they are all 20x20 (§2).
     "[&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-5",
   ],

@@ -4,9 +4,12 @@ import { redirect } from "next/navigation";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { unwrap } from "@/lib/api/client";
-import { customerApi } from "@/lib/auth/session";
+import { SessionPaused } from "@/components/session-paused";
+import { customerApi, sessionPaused } from "@/lib/auth/session";
+import { readPhotos } from "@/lib/product-photos";
 import type { components } from "@/lib/api/schema";
 
+import { BagMain } from "./bag-main";
 import { CartView } from "./cart-view";
 import { EmptyBag } from "./empty-bag";
 
@@ -25,18 +28,23 @@ type Cart = components["schemas"]["CartResponse"];
  * anônimos para o login com retorno para cá.
  */
 export default async function BagPage() {
+  if (await sessionPaused()) {
+    return <SessionPaused href="/sacola" />;
+  }
+
   const cart = await loadCart();
+  const photos = await readPhotos(cart.items.map((item) => item.product.id));
 
   return (
     <>
       <SiteHeader />
-      <main className="flex flex-1 flex-col">
+      <BagMain empty={cart.items.length === 0}>
         {cart.items.length === 0 ? (
           <EmptyBag />
         ) : (
-          <CartView initialCart={cart} />
+          <CartView initialCart={cart} photos={photos} />
         )}
-      </main>
+      </BagMain>
       <SiteFooter />
     </>
   );

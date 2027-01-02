@@ -12,10 +12,10 @@ import { useRouter } from "next/navigation";
  * sacola para exibir.
  */
 export default function BagError({
-  reset,
+  retry,
 }: {
   error: Error & { digest?: string };
-  reset: () => void;
+  retry: () => void;
 }) {
   const router = useRouter();
 
@@ -40,7 +40,7 @@ export default function BagError({
       <div className="flex gap-4">
         <button
           type="button"
-          onClick={reset}
+          onClick={retry}
           className="type-meta border border-ink px-6 py-3 hover:bg-ink hover:text-paper"
         >
           Tentar de novo

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { Crumb } from "@/components/admin/page-parts";
@@ -6,6 +7,8 @@ import { unwrap } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
 
 import { ProductEditor } from "./product-editor";
+
+export const metadata: Metadata = { title: "Editar produto" };
 
 /**
  * One product, everything about it on one screen.

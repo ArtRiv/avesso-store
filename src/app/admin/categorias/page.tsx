@@ -1,8 +1,12 @@
+import type { Metadata } from "next";
+
 import { PageHeader } from "@/components/admin/page-parts";
 import { requireAdminApi } from "@/lib/admin/session";
 import { unwrap } from "@/lib/api/client";
 
 import { CategoriesView } from "./categories-view";
+
+export const metadata: Metadata = { title: "Categorias" };
 
 /**
  * Categories, with how many pieces each one holds.

@@ -7,15 +7,22 @@ import { unwrap } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
 import { SessionPaused } from "@/components/session-paused";
 import { customerApi, sessionPaused } from "@/lib/auth/session";
+import { formatOrderRef } from "@/lib/format";
 import { paymentMethodsOrNull } from "@/lib/payment-methods";
 import type { components } from "@/lib/api/schema";
 
 import { OrderView } from "./order-view";
 
-export const metadata: Metadata = {
-  title: "Pedido · AVESSO",
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata(
+  props: PageProps<"/pedido/[id]">,
+): Promise<Metadata> {
+  const { id } = await props.params;
+
+  return {
+    title: `Pedido ${formatOrderRef(id)}`,
+    robots: { index: false, follow: false },
+  };
+}
 
 type Order = components["schemas"]["OrderResponse"];
 

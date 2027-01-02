@@ -14,7 +14,7 @@ import { ORDER_STATUS_CLASS, ORDER_STATUS_LABEL } from "@/lib/order-status";
 import type { components } from "@/lib/api/schema";
 
 export const metadata: Metadata = {
-  title: "Meus pedidos · AVESSO",
+  title: "Meus pedidos",
   robots: { index: false, follow: false },
 };
 

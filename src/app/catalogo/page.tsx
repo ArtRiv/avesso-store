@@ -12,7 +12,12 @@ import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { nullWhenDown } from "@/lib/api/unavailable";
 import { cn } from "@/lib/utils";
-import { countProducts, listCategories, listProducts } from "@/lib/catalog";
+import {
+  countProducts,
+  listCategories,
+  listNavigation,
+  listProducts,
+} from "@/lib/catalog";
 import {
   bandBounds,
   catalogHref,
@@ -26,11 +31,19 @@ import {
 import { CatalogControls } from "./catalog-controls";
 import { FilterRail } from "./filter-rail";
 
-export const metadata: Metadata = {
-  title: "Catálogo · AVESSO",
-  description:
-    "As doze peças da AVESSO: camisetas, moletons, calças e acessórios.",
-};
+/** Named after the category on screen, so a tab and a saved link say which. */
+export async function generateMetadata(
+  props: PageProps<"/catalogo">,
+): Promise<Metadata> {
+  const { category } = parseFilters(await props.searchParams);
+  const shown = (await listNavigation()).find(({ slug }) => slug === category);
+
+  return {
+    title: shown?.name ?? "Catálogo",
+    description:
+      "As doze peças da AVESSO: camisetas, moletons, calças e acessórios.",
+  };
+}
 
 /**
  * Página do catálogo de produtos.

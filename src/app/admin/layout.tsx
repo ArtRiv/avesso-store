@@ -1,13 +1,17 @@
 import type { Metadata } from "next";
 
 import { AdminShell } from "@/components/admin/admin-shell";
+import { siteConfig } from "@/config/site";
 import { adminAccess, openSections } from "@/lib/admin/session";
 import { sessionProfile } from "@/lib/auth/session";
 
 import { AccessDenied, SignedOut } from "./access-refused";
 
 export const metadata: Metadata = {
-  title: "Back office · AVESSO",
+  title: {
+    default: "Back office",
+    template: `%s · Back office · ${siteConfig.name}`,
+  },
   // The panel is not for the public and has no reason to be indexed.
   robots: { index: false, follow: false },
 };

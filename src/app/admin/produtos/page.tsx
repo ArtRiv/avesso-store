@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 
 import { Badge } from "@/components/badge";
@@ -19,6 +20,8 @@ import { unwrap } from "@/lib/api/client";
 import { formatBRL } from "@/lib/format";
 
 import { ProductFilters } from "./product-filters";
+
+export const metadata: Metadata = { title: "Produtos" };
 
 const PER_PAGE = 20;
 

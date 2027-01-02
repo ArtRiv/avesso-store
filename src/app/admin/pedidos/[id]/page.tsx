@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { Card, Crumb, PageHeader } from "@/components/admin/page-parts";
@@ -17,6 +18,14 @@ import {
 } from "@/lib/format";
 
 import { OrderActions } from "./order-actions";
+
+export async function generateMetadata(
+  props: PageProps<"/admin/pedidos/[id]">,
+): Promise<Metadata> {
+  const { id } = await props.params;
+
+  return { title: `Pedido ${formatOrderRef(id)}` };
+}
 
 type Order = components["schemas"]["OrderResponse"];
 

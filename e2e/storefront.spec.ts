@@ -458,3 +458,21 @@ test("um endereço que não existe tem uma página da loja", async ({ page }) =>
   await page.getByRole("main").getByRole("link", { name: "Ver o catálogo" }).click();
   await page.waitForURL(/\/catalogo/);
 });
+
+test("o título da aba diz a tela e leva o nome da loja uma vez", async ({
+  page,
+}) => {
+  for (const [path, title] of [
+    ["/catalogo", "Catálogo · AVESSO"],
+    ["/catalogo?categoria=camisetas", "Camisetas · AVESSO"],
+    ["/produto/camiseta-basica", "Camiseta Básica · AVESSO"],
+    ["/entrar", "Entrar · AVESSO"],
+    ["/nada", "Página não encontrada · AVESSO"],
+  ]) {
+    await page.goto(path);
+    await expect(page, path).toHaveTitle(title);
+  }
+
+  await signIn(page, "dona@avesso.test", "/admin/pedidos");
+  await expect(page).toHaveTitle("Pedidos · Back office · AVESSO");
+});

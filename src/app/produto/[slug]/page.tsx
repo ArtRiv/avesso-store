@@ -32,11 +32,11 @@ export async function generateMetadata(
   const product = await getProduct(slug);
 
   if (!product) {
-    return { title: "Peça não encontrada · AVESSO" };
+    return { title: "Página não encontrada" };
   }
 
   return {
-    title: `${product.name} · AVESSO`,
+    title: product.name,
     description: product.description ?? undefined,
   };
 }

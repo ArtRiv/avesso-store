@@ -5,7 +5,7 @@ import { AuthPageShell } from "@/components/auth-page-shell";
 import { CreateAccountPanel } from "./create-account-panel";
 
 export const metadata: Metadata = {
-  title: "Criar conta · AVESSO",
+  title: "Criar conta",
   description: "Crie sua conta AVESSO.",
 };
 

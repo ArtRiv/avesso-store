@@ -12,7 +12,7 @@ import { CheckoutHeader } from "./checkout-header";
 import { CheckoutView } from "./checkout-view";
 
 export const metadata: Metadata = {
-  title: "Finalizar pedido · AVESSO",
+  title: "Finalizar pedido",
   robots: { index: false, follow: false },
 };
 

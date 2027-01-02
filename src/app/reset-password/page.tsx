@@ -5,7 +5,7 @@ import { AuthPageShell } from "@/components/auth-page-shell";
 import { ResetPasswordForm } from "./reset-password-form";
 
 export const metadata: Metadata = {
-  title: "Nova senha · AVESSO",
+  title: "Nova senha",
   description: "Defina uma nova senha para sua conta AVESSO.",
   // A single-use token sits in this URL.
   robots: { index: false, follow: false },

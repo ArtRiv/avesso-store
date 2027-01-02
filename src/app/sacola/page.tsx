@@ -14,7 +14,7 @@ import { CartView } from "./cart-view";
 import { EmptyBag } from "./empty-bag";
 
 export const metadata: Metadata = {
-  title: "Sacola · AVESSO",
+  title: "Sacola",
   robots: { index: false, follow: false },
 };
 

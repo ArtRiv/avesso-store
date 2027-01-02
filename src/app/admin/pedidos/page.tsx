@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 
 import {
@@ -18,6 +19,8 @@ import { formatBRL, formatOrderRef } from "@/lib/format";
 
 import { OrderSearch } from "./order-search";
 import { ordersHref } from "./orders-href";
+
+export const metadata: Metadata = { title: "Pedidos" };
 
 type Order = components["schemas"]["OrderResponse"];
 type OrderStatus = Order["status"];

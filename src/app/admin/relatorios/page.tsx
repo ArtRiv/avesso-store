@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 
 import { PageHeader } from "@/components/admin/page-parts";
@@ -23,6 +24,8 @@ import { unwrap } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
 import type { components } from "@/lib/api/schema";
 import { formatBRL } from "@/lib/format";
+
+export const metadata: Metadata = { title: "Relatórios" };
 
 type Query = Record<string, string | string[] | undefined>;
 

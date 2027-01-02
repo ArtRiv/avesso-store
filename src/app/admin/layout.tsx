@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 import { AdminShell } from "@/components/admin/admin-shell";
-import { adminAccess } from "@/lib/admin/session";
+import { adminAccess, staffManager } from "@/lib/admin/session";
 import { sessionProfile } from "@/lib/auth/session";
 
 import { AccessDenied, SignedOut } from "./access-refused";
@@ -30,7 +30,11 @@ export const metadata: Metadata = {
  * what the panel wants and nothing it has to undo.
  */
 export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
-  const [access, profile] = await Promise.all([adminAccess(), sessionProfile()]);
+  const [access, profile, manager] = await Promise.all([
+    adminAccess(),
+    sessionProfile(),
+    staffManager(),
+  ]);
 
   if (access === "signed-out") {
     return <SignedOut />;
@@ -49,6 +53,7 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
     <AdminShell
       name={profile?.name ?? null}
       email={profile?.email ?? null}
+      managesStaff={manager !== null}
     >
       {children}
     </AdminShell>

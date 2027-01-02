@@ -60,9 +60,8 @@ export function AccessDenied() {
         </Button>
       }
     >
-      O painel exige permissões de catálogo e de pedidos, que são concedidas
-      direto no banco — não há tela que as conceda, aqui nem na API. Se esta
-      conta deveria ter acesso, quem administra a loja precisa promovê-la.
+      O painel abre para quem trabalha na loja. Se esta conta deveria ter
+      acesso, quem administra a loja pode liberar em Acesso, no painel.
     </Refusal>
   );
 }

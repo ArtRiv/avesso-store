@@ -77,6 +77,49 @@ const unknownHostProduct = {
   variants: [{ id: 'var-bone', label: 'Único', stockQuantity: 2, ...size }],
 };
 
+// Gestão de acesso: as contas e o que a API recusa.
+const ROLE_PERMISSIONS = {
+  customer: [],
+  operator: ['products.read', 'orders.read', 'orders.update_status', 'reports.read'],
+  admin: ['products.read', 'products.create', 'orders.read', 'staff.manage'],
+};
+
+const account = (id, email, name, role, granted = []) => ({
+  id,
+  email,
+  name,
+  role,
+  directPermissions: granted.map((permission) => ({
+    permission,
+    grantedAt: '2026-08-02T12:00:00.000Z',
+    grantedById: 'user-dona',
+  })),
+  emailVerifiedAt: '2026-08-01T12:00:00.000Z',
+  createdAt: '2026-08-01T12:00:00.000Z',
+});
+
+/** A dona é a única com `staff.manage`, e o tem como concessão avulsa. */
+const seedStaff = () => [
+  account('user-dona', 'dona@avesso.test', 'Dona AVESSO', 'operator', ['staff.manage']),
+  account('user-joana', 'joana@avesso.test', 'Joana Lima', 'operator', ['products.create']),
+  // A API recusa com 403 qualquer escrita nesta conta: é o acesso retirado com a tela aberta.
+  account('user-revogado', 'rui@avesso.test', 'Rui Prado', 'operator', ['products.delete']),
+  account('user-ana', 'ana@avesso.test', null, 'customer'),
+];
+
+let staff = seedStaff();
+
+function withPermissions(entry) {
+  const rolePermissions = ROLE_PERMISSIONS[entry.role];
+  return {
+    ...entry,
+    rolePermissions,
+    effectivePermissions: [
+      ...new Set([...rolePermissions, ...entry.directPermissions.map((g) => g.permission)]),
+    ],
+  };
+}
+
 let products = [defaultProduct, photographedProduct, unknownHostProduct];
 
 const SORTERS = {
@@ -269,12 +312,13 @@ const server = http.createServer(async (req, res) => {
   if (path === '/auth/login' && method === 'POST') {
     const body = await parseBody(req);
     const email = body.email;
-    const isOp = email === 'operador@avesso.test';
+    const isOwner = email === 'dona@avesso.test';
+    const isOp = isOwner || email === 'operador@avesso.test';
     const role = isOp ? 'ADMIN' : 'CUSTOMER';
     const name = isOp ? 'Operadora AVESSO' : 'Marina Duarte';
 
     return sendJson(res, 200, {
-      accessToken: `mock-token-${isOp ? 'admin' : 'cust'}`,
+      accessToken: `mock-token-${isOp ? 'admin' : 'cust'}${isOwner ? '-dona' : ''}`,
       refreshToken: `mock-refresh-${isOp ? 'admin' : 'cust'}`,
       user: {
         id: `user-${isOp ? 'admin' : 'cust'}`,
@@ -289,6 +333,18 @@ const server = http.createServer(async (req, res) => {
   if (path === '/auth/me' && method === 'GET') {
     const authHeader = req.headers.authorization || '';
     const isAdmin = authHeader.includes('admin');
+
+    if (authHeader.includes('dona')) {
+      const me = withPermissions(staff.find((a) => a.id === 'user-dona'));
+      return sendJson(res, 200, {
+        id: me.id,
+        email: me.email,
+        name: me.name,
+        role: me.role,
+        permissions: me.effectivePermissions,
+        createdAt: me.createdAt,
+      });
+    }
 
     if (isAdmin) {
       return sendJson(res, 200, {
@@ -315,6 +371,53 @@ const server = http.createServer(async (req, res) => {
       role: 'CUSTOMER',
       permissions: ['orders.read'],
     });
+  }
+
+  // Gestão de acesso
+  if (path === '/__reset-staff' && method === 'POST') {
+    staff = seedStaff();
+    return sendJson(res, 200, {});
+  }
+
+  if (path === '/staff' || path.startsWith('/staff/')) {
+    if (!(req.headers.authorization || '').includes('dona')) {
+      return sendJson(res, 403, { message: 'Forbidden' });
+    }
+
+    if (path === '/staff' && method === 'GET') {
+      const email = parsedUrl.searchParams.get('email');
+      const items = staff
+        .filter((a) => (email ? a.email === email : a.role !== 'customer' || a.directPermissions.length > 0))
+        .map(withPermissions);
+      return sendJson(res, 200, { items, total: items.length, page: 1, perPage: 20 });
+    }
+
+    const [, , userId, kind, key] = path.split('/');
+    const target = staff.find((a) => a.id === userId);
+    const body = await parseBody(req);
+    const self = userId === 'user-dona';
+
+    if (!target) return sendJson(res, 404, { message: 'No account with that id' });
+    if (userId === 'user-revogado') return sendJson(res, 403, { message: 'Forbidden' });
+
+    if (kind === 'role' && method === 'PATCH') {
+      if (self) return sendJson(res, 409, { message: 'Not your own role' });
+      target.role = body.role;
+    } else if (method === 'POST') {
+      if (self) return sendJson(res, 409, { message: 'Not to yourself' });
+      target.directPermissions.push({
+        permission: body.permission,
+        grantedAt: new Date().toISOString(),
+        grantedById: 'user-dona',
+      });
+    } else if (method === 'DELETE') {
+      if (self && key === 'staff.manage') {
+        return sendJson(res, 409, { message: 'Nobody would hold staff.manage' });
+      }
+      target.directPermissions = target.directPermissions.filter((g) => g.permission !== key);
+    }
+
+    return sendJson(res, 200, withPermissions(target));
   }
 
   // Sacola (Cart)

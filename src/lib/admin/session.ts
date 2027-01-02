@@ -4,6 +4,7 @@ import { cache } from "react";
 
 import { apiAs } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
+import type { components } from "@/lib/api/schema";
 import { customerApi } from "@/lib/auth/session";
 
 /**
@@ -38,9 +39,27 @@ export type AdminAccess = "granted" | "denied" | "signed-out";
  * page loads has to bite on the second one.
  */
 export const adminAccess = cache(async (): Promise<AdminAccess> => {
+  const answer = await askMe();
+
+  return answer ? accessFrom(answer) : "signed-out";
+});
+
+/** `GET /auth/me`, once per render. Null when there is no session to ask with. */
+const askMe = cache(async () => {
   const api = await customerApi();
 
-  return api ? probeAdminAccess(api) : "signed-out";
+  return api ? api.GET("/auth/me") : null;
+});
+
+/**
+ * The account, when it manages who works here, and null otherwise. Gates the
+ * Acesso menu entry, its screen and its routes; the API re-asks on every call.
+ */
+export const staffManager = cache(async () => {
+  const answer = await askMe();
+  const me = answer?.data;
+
+  return me?.permissions.includes("staff.manage") ? me : null;
 });
 
 /**
@@ -55,8 +74,16 @@ export const adminAccess = cache(async (): Promise<AdminAccess> => {
 export async function probeAdminAccess(
   api: ReturnType<typeof apiAs>,
 ): Promise<AdminAccess> {
-  const { data, response } = await api.GET("/auth/me");
+  return accessFrom(await api.GET("/auth/me"));
+}
 
+function accessFrom({
+  data,
+  response,
+}: {
+  data?: components["schemas"]["CurrentUserResponse"];
+  response: Response;
+}): AdminAccess {
   if (response.ok && data) {
     if (
       data.role === "ADMIN" ||
@@ -66,7 +93,8 @@ export async function probeAdminAccess(
           p.startsWith("products.") ||
           p.startsWith("orders.") ||
           p.startsWith("reports.") ||
-          p.startsWith("categories."),
+          p.startsWith("categories.") ||
+          p.startsWith("staff."),
       )
     ) {
       return "granted";

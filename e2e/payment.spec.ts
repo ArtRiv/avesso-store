@@ -281,3 +281,49 @@ test("o limite de unidades não é anunciado como esgotado", async ({ page, requ
   await expect(page.getByText("A sacola aceita até 999 unidades de cada tamanho.")).toBeVisible();
   await request.delete(`${MOCK}/cart`);
 });
+
+test.describe("cancelar um pedido sem pagamento, a 375px", () => {
+  test.use({ viewport: { width: 375, height: 800 } });
+
+  /** On an order left without a way to pay, with no polling to move it. */
+  async function openUnpaidOrder(page: Page, request: APIRequestContext) {
+    await page.clock.install();
+    await setPayments(request, { gatewayUp: false });
+    await openCheckout(page, request);
+    await method(page, /^Cartão/).click();
+    await finish(page).click();
+    await expect(page.getByText("Pagamento pendente")).toBeVisible({ timeout: 15_000 });
+  }
+
+  const cancel = (page: Page) => page.getByRole("button", { name: "Cancelar pedido" });
+  const confirm = (page: Page) => page.getByRole("button", { name: "Sim, cancelar" });
+
+  test("pergunta antes, e cancela", async ({ page, request }) => {
+    await openUnpaidOrder(page, request);
+
+    await cancel(page).click();
+    await page.getByRole("button", { name: "Manter pedido" }).click();
+    await expect(cancel(page)).toBeFocused();
+
+    await cancel(page).click();
+    await expectNoSidewaysScroll(page);
+    await confirm(page).click();
+
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Pedido cancelado");
+    await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+    await expect(cancel(page)).toHaveCount(0);
+    await expectNoSidewaysScroll(page);
+  });
+
+  test("pago enquanto isso, diz que não cancelou", async ({ page, request }) => {
+    await openUnpaidOrder(page, request);
+    await cancel(page).click();
+
+    await request.post(`${MOCK}/orders/${page.url().split("/").pop() ?? ""}/mark-paid`, { data: {} });
+    await confirm(page).click();
+
+    await expect(page.getByText(/já foi pago, e por isso não foi cancelado/)).toBeVisible();
+    await expect(cancel(page)).toHaveCount(0);
+    await expectNoSidewaysScroll(page);
+  });
+});

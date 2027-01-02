@@ -130,13 +130,16 @@ test("entrar com erro liga a mensagem aos campos, e trocar de painel leva o foco
 
 const AXE = createRequire(__filename).resolve("axe-core/axe.min.js");
 
-/** A page to check, and the heading that says it is the one that loaded. */
-type Screen = [path: string, heading: string, alsoShows?: string];
+/**
+ * A page to check, the heading that says it is the one that loaded, what else it
+ * has to show, and a button to press before checking.
+ */
+type Screen = [path: string, heading: string, alsoShows?: string, press?: string];
 
 /** Nothing wider than the screen, and nothing axe calls serious. */
 async function expectSound(
   page: Page,
-  [path, heading, alsoShows]: Screen,
+  [path, heading, alsoShows, press]: Screen,
   width: number,
 ) {
   await page.setViewportSize({ width, height: 800 });
@@ -145,6 +148,10 @@ async function expectSound(
 
   if (alsoShows) {
     await expect(page.getByText(alsoShows, { exact: true })).toBeVisible();
+  }
+
+  if (press) {
+    await page.getByRole("button", { name: press }).click();
   }
 
   await page.addScriptTag({ path: AXE });
@@ -215,6 +222,7 @@ test.describe("Nada sobra na largura nem falha no axe", () => {
         ["/checkout", "Finalizar pedido"],
         ["/minha-conta/pedidos", "Meus pedidos"],
         ["/pedido/ord-1001", "Recebemos seu pedido", "Pagamento via PIX"],
+        ["/pedido/ord-1001", "Recebemos seu pedido", "Pagamento via PIX", "Cancelar pedido"],
         ["/pedido/ord-0900", "Seu pedido está a caminho", "BR123456789BR"],
       ]);
     } finally {

@@ -858,6 +858,10 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 404, { message: 'Pedido não encontrado' });
     }
 
+    if (verb === 'cancel' && ord.status !== 'CREATED') {
+      return sendJson(res, 409, { statusCode: 409, error: 'Conflict', message: 'Only CREATED orders can be cancelled' });
+    }
+
     if (verb === 'mark-paid') {
       ord.status = 'PAID';
       ord.paidAt = new Date().toISOString();

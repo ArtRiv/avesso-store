@@ -176,8 +176,8 @@ hoje, sem buraco no layout.
 **Feito. Falta só o que é do dono: escolher as fotos e colar as URLs no
 painel.** O que vale registrar:
 
-- **Onde as fotos moram.** O Supabase Storage público já é aceito sem
-  configurar nada. Outro host entra por `NEXT_PUBLIC_IMAGE_HOSTS`, no build. O
+- **Onde as fotos moram.** Só nos hosts de `NEXT_PUBLIC_IMAGE_HOSTS`, no
+  build; para o Supabase Storage, o host do projeto. O
   `next/image` derruba a página inteira com um host que não conhece, então a
   loja confere antes: host fora da lista vira bloco de cor, e o painel avisa ao
   lado da URL.

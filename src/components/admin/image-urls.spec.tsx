@@ -13,6 +13,7 @@ describe("ImageUrls", () => {
   });
 
   it("stays quiet about a photo the store accepts", () => {
+    vi.stubEnv("NEXT_PUBLIC_IMAGE_HOSTS", "abcd.supabase.co");
     render(
       <ImageUrls
         urls={["https://abcd.supabase.co/storage/v1/object/public/p/a.jpg"]}

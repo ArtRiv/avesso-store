@@ -30,7 +30,7 @@ Requisitos: Node >= 22.18 e pnpm 10.
 # 1. Dependências
 pnpm install
 
-# 2. Variáveis de ambiente
+# 2. Variáveis de ambiente (ver "Fotos de produto" abaixo)
 cp .env.example .env.local
 
 # 3. Sincronizar tipos com a API (OpenAPI)
@@ -47,6 +47,12 @@ A aplicação estará disponível em `http://localhost:3001` (ou `http://localho
 pnpm build
 pnpm start
 ```
+
+## Fotos de produto
+
+A loja só carrega fotos dos hosts listados em `NEXT_PUBLIC_IMAGE_HOSTS`, no
+build. Para o Supabase Storage, o valor é o host do projeto Supabase
+(`<ref>.supabase.co`). Sem a variável, cada peça aparece como bloco de cor.
 
 ## Testes
 

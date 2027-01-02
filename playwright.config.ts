@@ -47,6 +47,8 @@ export default defineConfig({
       env: {
         API_URL: "http://localhost:3099",
         NEXT_PUBLIC_SITE_URL: "http://localhost:5173",
+        // Where the mock's photos say they live.
+        NEXT_PUBLIC_IMAGE_HOSTS: "mock.supabase.co",
         PORT: "5173",
       },
     },

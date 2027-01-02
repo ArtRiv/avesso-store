@@ -1,11 +1,15 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PhotoBlock } from "./photo-block";
 import { ProductImage } from "./product-image";
 
 const PHOTO = "https://abcd.supabase.co/storage/v1/object/public/p/frente.jpg";
 const OTHER = "https://abcd.supabase.co/storage/v1/object/public/p/costas.jpg";
+
+beforeEach(() => {
+  vi.stubEnv("NEXT_PUBLIC_IMAGE_HOSTS", "abcd.supabase.co");
+});
 
 function image(imageUrls: string[] | undefined) {
   return (
@@ -24,6 +28,14 @@ function photo(container: HTMLElement) {
 }
 
 describe("ProductImage", () => {
+  it("keeps the colour block when no host is configured", () => {
+    vi.stubEnv("NEXT_PUBLIC_IMAGE_HOSTS", undefined);
+    const { container } = render(image([PHOTO]));
+
+    expect(photo(container)).toBeNull();
+    expect(screen.getByText("Camiseta Pesada Preta")).toBeInTheDocument();
+  });
+
   it("shows the first photo and drops the label", () => {
     const { container } = render(image([PHOTO, OTHER]));
 

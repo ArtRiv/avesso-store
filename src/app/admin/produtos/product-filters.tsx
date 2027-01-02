@@ -91,7 +91,7 @@ export function ProductFilters({
           event.preventDefault();
           searchNow();
         }}
-        className="flex h-10 w-64 items-center gap-2.5 border border-admin-hairline bg-paper px-3.5 focus-within:border-ink"
+        className="flex h-10 w-64 items-center gap-2.5 border border-admin-hairline bg-paper px-3.5 focus-within:border-ink focus-within:outline-1 focus-within:-outline-offset-2"
       >
         <SearchIcon className="size-4 shrink-0 text-admin-dim" />
         <input
@@ -160,7 +160,7 @@ function Select({
 
   return (
     <label
-      className={`relative flex h-10 items-center gap-2.5 border bg-paper px-3.5 focus-within:border-ink ${
+      className={`relative flex h-10 items-center gap-2.5 border bg-paper px-3.5 focus-within:border-ink focus-within:outline-1 focus-within:-outline-offset-2 ${
         active ? "border-ink" : "border-admin-hairline"
       }`}
     >

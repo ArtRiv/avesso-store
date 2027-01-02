@@ -35,8 +35,8 @@ export function ProductTile({
     <Link
       href={`/produto/${slug}`}
       className={cn(
-        "group flex flex-col gap-3 outline-none",
-        "focus-visible:outline-1 focus-visible:outline-ink focus-visible:outline-offset-4",
+        "group flex flex-col gap-3",
+        "focus-visible:outline-offset-4",
         soldOut && "opacity-45 grayscale",
       )}
     >

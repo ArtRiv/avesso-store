@@ -196,7 +196,7 @@ export function NewProductForm({ categories }: { categories: Category[] }) {
                 onChange={(event) => {
                   setDescription(event.target.value);
                 }}
-                className="min-h-24 w-full rounded-[2px] border border-hairline bg-paper p-3.5 text-[15px] leading-relaxed outline-none focus-visible:border-ink"
+                className="min-h-24 w-full rounded-[2px] border border-hairline bg-paper p-3.5 text-[15px] leading-relaxed focus-visible:border-ink focus-visible:-outline-offset-2"
               />
             </div>
           </Card>

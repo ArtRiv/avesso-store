@@ -87,8 +87,8 @@ function RailRow({
         href={href}
         aria-current={active ? "true" : undefined}
         className={cn(
-          "flex items-center justify-between py-3 outline-none",
-          "focus-visible:outline-1 focus-visible:outline-ink focus-visible:-outline-offset-2",
+          "flex items-center justify-between py-3",
+          "focus-visible:-outline-offset-2",
           mono ? "font-mono text-[14px] leading-[1.5]" : "text-body",
           active ? "text-rust" : "hover:text-rust",
         )}

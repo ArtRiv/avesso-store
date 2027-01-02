@@ -14,7 +14,7 @@ export function AuthPageShell({ children }: { children: React.ReactNode }) {
       <header className="flex h-20 items-center border-b border-hairline px-24">
         <Link
           href="/"
-          className="flex items-center outline-none hover:text-rust focus-visible:outline-1 focus-visible:outline-ink focus-visible:outline-offset-4"
+          className="flex items-center hover:text-rust focus-visible:outline-offset-4"
         >
           <StoreLogo />
         </Link>

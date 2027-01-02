@@ -233,7 +233,7 @@ export function ProductEditor({
                 onChange={(event) => {
                   setForm({ ...form, description: event.target.value });
                 }}
-                className="min-h-24 w-full rounded-[2px] border border-hairline bg-paper p-3.5 text-[15px] leading-relaxed outline-none focus-visible:border-ink"
+                className="min-h-24 w-full rounded-[2px] border border-hairline bg-paper p-3.5 text-[15px] leading-relaxed focus-visible:border-ink focus-visible:-outline-offset-2"
               />
             </Field>
           </Card>
@@ -341,7 +341,7 @@ function StatusSelect({
         onChange={(event) => {
           onChange(event.target.value as ProductStatus);
         }}
-        className="h-11 w-full cursor-pointer appearance-none rounded-[2px] border border-hairline bg-paper pl-3.5 pr-10 text-[15px] outline-none focus-visible:border-ink"
+        className="h-11 w-full cursor-pointer appearance-none rounded-[2px] border border-hairline bg-paper pl-3.5 pr-10 text-[15px] focus-visible:border-ink focus-visible:-outline-offset-2"
       >
         {(["DRAFT", "ACTIVE", "ARCHIVED"] as const).map((status) => (
           <option key={status} value={status}>

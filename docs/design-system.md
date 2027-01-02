@@ -88,9 +88,14 @@ height:48px; border:1px solid #E4E0D8; border-radius:2px; background:#FFFFFF;
 padding:0 16px; font:400 16px/1 Archivo,sans-serif;
 ```
 - preenchido → `border-color:#0A0A0A`
-- erro → `border-color:#8C2F2F` + mensagem em `400 14px/1.5 Archivo` na cor `clay`
+- em foco → a borda fica com 2px, por dentro
+- erro → `border-color:#8C2F2F`, também quando preenchido, + mensagem em
+  `400 14px/1.5 Archivo` na cor `clay`
 - CEP e campos numéricos usam `font-family:'JetBrains Mono'`
 - label acima, em estilo `meta`, cor `muted` (ou `clay` no estado de erro)
+
+**Foco do teclado** — contorno de `1px` em `ink`, a `2px` do controle. Vem de
+`globals.css` para tudo; nenhum controle o desliga.
 
 **Badge**
 ```css

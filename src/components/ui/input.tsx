@@ -37,13 +37,14 @@ function Input({
       className={cn(
         "w-full min-w-0 rounded-[2px] border border-hairline bg-paper",
         INPUT_SIZE[inputSize],
-        "text-ink transition-colors duration-100 outline-none",
+        "text-ink transition-colors duration-100",
         "placeholder:text-muted",
         // A field the customer has filled reads as ink (§2). This only fires
         // where there is a placeholder to stop showing, which is every field in
         // the design.
-        "[&:not(:placeholder-shown)]:border-ink",
-        "focus-visible:border-ink",
+        "not-placeholder-shown:not-aria-invalid:border-ink",
+        // Inside the border, so a filled field still changes when it takes focus.
+        "focus-visible:-outline-offset-2 not-aria-invalid:focus-visible:border-ink",
         "aria-invalid:border-clay",
         "disabled:pointer-events-none disabled:bg-warm disabled:text-muted",
         className,

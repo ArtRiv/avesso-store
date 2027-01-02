@@ -150,7 +150,7 @@ function EmptyResult({ filters }: { filters: CatalogFilters }) {
       </p>
       <FilterLink
         href="/catalogo"
-        className="type-meta text-rust outline-none hover:underline focus-visible:outline-1 focus-visible:outline-ink focus-visible:outline-offset-2"
+        className="type-meta text-rust hover:underline"
       >
         Ver as doze peças
       </FilterLink>
@@ -187,8 +187,7 @@ function Pagination({
               href={catalogHref(filters, { page: number })}
               aria-current={number === page ? "page" : undefined}
               className={cn(
-                "flex size-8 items-center justify-center border outline-none",
-                "focus-visible:outline-1 focus-visible:outline-ink focus-visible:outline-offset-2",
+                "flex size-8 items-center justify-center border",
                 number === page
                   ? "border-ink"
                   : "border-transparent text-muted hover:text-rust",
@@ -225,7 +224,7 @@ function Step({
   return (
     <FilterLink
       href={href}
-      className="outline-none hover:text-rust focus-visible:outline-1 focus-visible:outline-ink focus-visible:outline-offset-2"
+      className="hover:text-rust"
     >
       {label}
     </FilterLink>

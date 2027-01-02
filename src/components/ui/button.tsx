@@ -24,7 +24,6 @@ const buttonVariants = cva(
     "font-mono text-[12px] leading-none font-medium tracking-[0.08em] uppercase",
     "rounded-[2px] border border-transparent",
     "transition-colors duration-100",
-    "outline-none focus-visible:outline-1 focus-visible:outline-ink focus-visible:outline-offset-2",
     // Disabled is a real colour change (§2), not a translucent version of the
     // enabled button: hairline fill, muted label, no border.
     "disabled:pointer-events-none disabled:border-transparent disabled:bg-hairline disabled:text-muted",

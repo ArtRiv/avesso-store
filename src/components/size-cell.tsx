@@ -22,7 +22,6 @@ export function SizeCell({
       onClick={onSelect}
       className={cn(
         "size-12 border font-mono text-[14px] leading-none font-medium tracking-[0.04em]",
-        "outline-none focus-visible:outline-1 focus-visible:outline-ink focus-visible:outline-offset-2",
         state === "selected" && "border-ink bg-paper",
         state === "available" && "border-hairline bg-transparent",
         state === "unavailable" &&

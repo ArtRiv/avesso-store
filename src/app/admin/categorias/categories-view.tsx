@@ -148,7 +148,7 @@ export function CategoriesView({
                             setError(null);
                             setEditing(category.id);
                           }}
-                          className="text-muted outline-none hover:text-ink focus-visible:outline-1 focus-visible:outline-ink disabled:text-admin-hairline"
+                          className="text-muted hover:text-ink disabled:text-admin-hairline"
                         >
                           <PencilIcon />
                         </button>
@@ -160,7 +160,7 @@ export function CategoriesView({
                             setError(null);
                             setDeleting(category);
                           }}
-                          className="text-muted outline-none hover:text-clay focus-visible:outline-1 focus-visible:outline-ink disabled:text-admin-hairline"
+                          className="text-muted hover:text-clay disabled:text-admin-hairline"
                         >
                           <TrashIcon />
                         </button>
@@ -363,7 +363,7 @@ function NewCategory({
             onChange={(event) => {
               setDescription(event.target.value);
             }}
-            className="min-h-20 w-full rounded-[2px] border border-hairline bg-paper p-3.5 text-[15px] leading-relaxed outline-none placeholder:text-admin-dim focus-visible:border-ink"
+            className="min-h-20 w-full rounded-[2px] border border-hairline bg-paper p-3.5 text-[15px] leading-relaxed placeholder:text-admin-dim focus-visible:border-ink focus-visible:-outline-offset-2"
           />
         </div>
 

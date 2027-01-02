@@ -208,7 +208,7 @@ export function RemoveVariantDialog({
                       onCheckedChange={(next) => {
                         setAuthorised(next === true);
                       }}
-                      className="mt-0.5 flex size-[18px] shrink-0 items-center justify-center rounded-[2px] border border-ink bg-paper outline-none data-[state=checked]:bg-ink focus-visible:outline-1 focus-visible:outline-ink focus-visible:outline-offset-2"
+                      className="mt-0.5 flex size-[18px] shrink-0 items-center justify-center rounded-[2px] border border-ink bg-paper data-[state=checked]:bg-ink"
                     >
                       <Checkbox.Indicator className="text-paper">
                         <CheckIcon />

@@ -452,7 +452,7 @@ function VariantRow({
             onMove(1);
           }
         }}
-        className="cursor-grab text-admin-dim outline-none focus-visible:outline-1 focus-visible:outline-ink disabled:cursor-default"
+        className="cursor-grab text-admin-dim disabled:cursor-default"
       >
         <DragHandleIcon />
       </button>
@@ -503,7 +503,7 @@ function VariantRow({
             aria-label={`Desarquivar ${variant.label}`}
             disabled={busy}
             onClick={onUnarchive}
-            className="type-meta text-[11px] text-muted outline-none hover:text-ink focus-visible:outline-1 focus-visible:outline-ink disabled:text-admin-hairline cursor-pointer"
+            className="type-meta text-[11px] text-muted hover:text-ink disabled:text-admin-hairline cursor-pointer"
           >
             Desarquivar
           </button>
@@ -514,7 +514,7 @@ function VariantRow({
               aria-label={`Renomear ${variant.label}`}
               disabled={busy}
               onClick={onStartRename}
-              className="text-muted outline-none hover:text-ink focus-visible:outline-1 focus-visible:outline-ink disabled:text-admin-hairline"
+              className="text-muted hover:text-ink disabled:text-admin-hairline"
             >
               <PencilIcon />
             </button>
@@ -523,7 +523,7 @@ function VariantRow({
               aria-label={`Remover ${variant.label}`}
               disabled={busy}
               onClick={onRemove}
-              className="text-muted outline-none hover:text-clay focus-visible:outline-1 focus-visible:outline-ink disabled:text-admin-hairline"
+              className="text-muted hover:text-clay disabled:text-admin-hairline"
             >
               <TrashIcon />
             </button>

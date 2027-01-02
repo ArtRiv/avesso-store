@@ -160,7 +160,9 @@
     font-weight: 400;
   }
 
-  /* Focus is a 1px ink border, never a coloured glow. */
+  /* Focus is a 1px ink border, never a coloured glow. `outline-none` on a
+     control turns it off for good: `focus-visible:outline-1` beside it does not
+     bring it back. Only a box that is focused by script uses it. */
   :focus-visible {
     outline: 1px solid var(--color-ink);
     outline-offset: 2px;

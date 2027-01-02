@@ -83,7 +83,7 @@ export default async function HomePage() {
               <Link
                 key={category.id}
                 href={`/catalogo?categoria=${category.slug}`}
-                className="group flex flex-col gap-2 border-r border-hairline px-6 py-8 outline-none last:border-r-0 focus-visible:outline-1 focus-visible:outline-ink focus-visible:-outline-offset-1 max-md:[&:nth-child(2n)]:border-r-0"
+                className="group flex flex-col gap-2 border-r border-hairline px-6 py-8 last:border-r-0 focus-visible:-outline-offset-1 max-md:[&:nth-child(2n)]:border-r-0"
               >
                 <span className="text-h3 group-hover:text-rust">
                   {category.name}

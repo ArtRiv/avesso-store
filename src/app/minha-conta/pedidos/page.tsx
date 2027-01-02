@@ -116,8 +116,8 @@ function OrderRow({ order }: { order: Order }) {
       href={`/pedido/${order.id}`}
       className={cn(
         "grid grid-cols-[160px_1fr_200px_140px] items-center gap-6",
-        "border-b border-hairline py-6 outline-none",
-        "hover:bg-paper focus-visible:outline-1 focus-visible:outline-ink",
+        "border-b border-hairline py-6",
+        "hover:bg-paper",
       )}
     >
       <span className="type-meta">#{formatOrderRef(order.id)}</span>
@@ -172,8 +172,7 @@ function Pagination({ page, lastPage }: { page: number; lastPage: number }) {
               href={href(number)}
               aria-current={number === page ? "page" : undefined}
               className={cn(
-                "flex size-8 items-center justify-center border outline-none",
-                "focus-visible:outline-1 focus-visible:outline-ink focus-visible:outline-offset-2",
+                "flex size-8 items-center justify-center border",
                 number === page
                   ? "border-ink"
                   : "border-transparent text-muted hover:text-rust",
@@ -206,7 +205,7 @@ function Step({
   return (
     <Link
       href={href(page)}
-      className="outline-none hover:text-rust focus-visible:outline-1 focus-visible:outline-ink focus-visible:outline-offset-2"
+      className="hover:text-rust"
     >
       {label}
     </Link>

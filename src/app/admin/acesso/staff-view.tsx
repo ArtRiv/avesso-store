@@ -512,7 +512,7 @@ function Choice({
         onChange={(event) => {
           onChange(event.target.value);
         }}
-        className="h-11 w-full appearance-none rounded-[2px] border border-hairline bg-paper pr-10 pl-3.5 text-[15px] outline-none focus-visible:border-ink"
+        className="h-11 w-full appearance-none rounded-[2px] border border-hairline bg-paper pr-10 pl-3.5 text-[15px] focus-visible:border-ink focus-visible:-outline-offset-2"
       >
         {options.map(([key, label]) => (
           <option key={key} value={key}>

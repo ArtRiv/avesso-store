@@ -1,9 +1,10 @@
 import { cn } from "@/lib/utils";
 
 /**
- * docs/design-system.md §2. 48×48, and an unavailable size is **struck
- * through, never hidden** — the customer learns the piece exists in their size
- * and is out, which a missing cell would not tell them.
+ * docs/design-system.md §2. 48×48, wider only for a label that needs it, and an
+ * unavailable size is **struck through, never hidden** — the customer learns
+ * the piece exists in their size and is out, which a missing cell would not
+ * tell them.
  */
 export function SizeCell({
   label,
@@ -21,7 +22,7 @@ export function SizeCell({
       aria-pressed={state === "selected"}
       onClick={onSelect}
       className={cn(
-        "size-12 border font-mono text-[14px] leading-none font-medium tracking-[0.04em]",
+        "h-12 min-w-12 border px-2 font-mono text-[14px] leading-none font-medium tracking-[0.04em]",
         state === "selected" && "border-ink bg-paper",
         state === "available" && "border-hairline bg-transparent",
         state === "unavailable" &&

@@ -29,6 +29,7 @@ import {
 } from "@/lib/catalog-filters";
 
 import { CatalogControls } from "./catalog-controls";
+import { FilterDisclosure } from "./filter-disclosure";
 import { FilterRail } from "./filter-rail";
 
 /** Named after the category on screen, so a tab and a saved link say which. */
@@ -63,7 +64,7 @@ export default async function CatalogPage(props: PageProps<"/catalogo">) {
           tabIndex={-1}
           className="flex flex-1 flex-col gap-12 px-6 pt-12 pb-24 md:px-12 lg:px-24 lg:pt-16"
         >
-          <h1 className="text-h1">Catálogo</h1>
+          <h1 className="text-h2 md:text-h1">Catálogo</h1>
           <CatalogUnavailable />
         </main>
         <SiteFooter />
@@ -84,8 +85,8 @@ export default async function CatalogPage(props: PageProps<"/catalogo">) {
         className="flex flex-1 flex-col"
       >
         <FilterNavigationProvider>
-          <div className="flex flex-col gap-8 px-6 pt-12 md:px-12 lg:px-24 lg:pt-16">
-            <h1 className="text-h1">Catálogo</h1>
+          <div className="flex flex-col gap-8 px-6 pt-8 md:px-12 md:pt-12 lg:px-24 lg:pt-16">
+            <h1 className="text-h2 md:text-h1">Catálogo</h1>
 
             <div className="flex flex-col gap-4 border-t border-b border-hairline py-4 lg:flex-row lg:items-center lg:justify-between">
               <p role="status" className="type-meta">
@@ -101,13 +102,15 @@ export default async function CatalogPage(props: PageProps<"/catalogo">) {
             className="-mt-px mx-6 md:mx-12 lg:mx-24"
           />
 
-          <div className="grid grid-cols-1 gap-12 px-6 pt-12 pb-24 md:px-12 lg:grid-cols-[3fr_9fr] lg:gap-16 lg:px-24">
-            <FilterRail
-              filters={filters}
-              categories={scopedCategories}
-              totalCount={totalCount}
-              bandCounts={bandCounts}
-            />
+          <div className="grid grid-cols-1 gap-8 px-6 pt-4 pb-24 md:px-12 lg:grid-cols-[3fr_9fr] lg:gap-16 lg:px-24 lg:pt-12">
+            <FilterDisclosure summary={chosenFilters(filters, scopedCategories)}>
+              <FilterRail
+                filters={filters}
+                categories={scopedCategories}
+                totalCount={totalCount}
+                bandCounts={bandCounts}
+              />
+            </FilterDisclosure>
 
             <FilterResults className="flex flex-col gap-16">
               {page.items.length > 0 ? (
@@ -141,6 +144,19 @@ export default async function CatalogPage(props: PageProps<"/catalogo">) {
   );
 }
 
+/** `Camisetas · até R$ 149,90`, or what the catalogue shows with no filter. */
+function chosenFilters(
+  filters: CatalogFilters,
+  categories: readonly { name: string; slug: string }[],
+): string {
+  const chosen = [
+    categories.find(({ slug }) => slug === filters.category)?.name,
+    PRICE_BANDS.find(({ value }) => value === filters.band)?.label,
+  ].filter(Boolean);
+
+  return chosen.join(" · ") || "Todas as peças";
+}
+
 /** Everything the screen counts and lists. It is shown whole or not at all. */
 async function readCatalog(filters: CatalogFilters) {
   const [page, categories, totalCount, bandCounts] = await Promise.all([
@@ -171,7 +187,7 @@ function EmptyResult({ filters }: { filters: CatalogFilters }) {
       </p>
       <FilterLink
         href="/catalogo"
-        className="type-meta text-rust hover:underline"
+        className="type-meta py-2 text-rust hover:underline"
       >
         Ver as doze peças
       </FilterLink>
@@ -194,14 +210,17 @@ function Pagination({
   const pages = Array.from({ length: lastPage }, (_, index) => index + 1);
 
   return (
-    <nav className="type-meta flex items-center justify-between border-t border-hairline pt-6">
+    <nav
+      aria-label="Páginas"
+      className="type-meta flex items-center justify-between border-t border-hairline pt-6"
+    >
       <Step
         href={catalogHref(filters, { page: page - 1 })}
         enabled={page > 1}
         label="Anterior"
       />
 
-      <ul className="flex gap-2">
+      <ul className="flex flex-wrap justify-center gap-2">
         {pages.map((number) => (
           <li key={number}>
             <FilterLink
@@ -243,10 +262,7 @@ function Step({
   }
 
   return (
-    <FilterLink
-      href={href}
-      className="hover:text-rust"
-    >
+    <FilterLink href={href} className="py-2 hover:text-rust">
       {label}
     </FilterLink>
   );

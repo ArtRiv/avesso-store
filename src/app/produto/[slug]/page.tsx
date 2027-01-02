@@ -81,13 +81,18 @@ export default async function ProductPage(
       >
         <nav
           aria-label="Trilha"
-          className="type-meta border-b border-hairline px-6 py-6 text-muted md:px-12 lg:px-24"
+          className="type-meta border-b border-hairline px-6 py-5 text-muted md:px-12 lg:px-24"
         >
-          <TextLink href="/catalogo">Catálogo</TextLink>
+          <TextLink href="/catalogo" className="inline-block py-1">
+            Catálogo
+          </TextLink>
           {category ? (
             <>
               {" / "}
-              <TextLink href={`/catalogo?categoria=${category.slug}`}>
+              <TextLink
+                href={`/catalogo?categoria=${category.slug}`}
+                className="inline-block py-1"
+              >
                 {category.name}
               </TextLink>
             </>
@@ -96,12 +101,12 @@ export default async function ProductPage(
           <span className="text-ink">{product.name}</span>
         </nav>
 
-        <div className="grid grid-cols-1 items-start gap-x-16 gap-y-6 px-6 py-6 md:px-12 lg:grid-cols-[7fr_5fr] lg:px-24 lg:py-16">
+        <div className="grid grid-cols-1 items-start gap-x-8 gap-y-6 px-6 py-6 md:grid-cols-2 md:px-12 md:py-12 lg:grid-cols-[7fr_5fr] lg:gap-x-16 lg:px-24 lg:py-16">
           <PhotoStack product={product} />
 
-          <div className="flex flex-col gap-8 max-lg:order-2 max-lg:py-6 lg:sticky lg:top-24">
+          <div className="flex flex-col gap-8 max-md:order-2 max-md:pb-6 md:sticky md:top-12 lg:top-24">
             <div className="flex flex-col gap-4">
-              <h1 className="text-h1">{product.name}</h1>
+              <h1 className="text-h2 wrap-break-word lg:text-h1">{product.name}</h1>
               <p className="type-price">{formatBRL(product.priceCents)}</p>
             </div>
 
@@ -121,7 +126,7 @@ export default async function ProductPage(
 
         {related.length > 0 ? (
           <section className="flex flex-col gap-8 px-6 pb-24 md:px-12 lg:px-24">
-            <h2 className="text-h2 border-b border-hairline pb-4">
+            <h2 className="text-h3 border-b border-hairline pb-4 md:text-h2">
               Você também pode gostar
             </h2>
             <div className="grid grid-cols-2 gap-x-6 gap-y-12 lg:grid-cols-4">
@@ -163,18 +168,18 @@ function PhotoStack({ product }: { product: Product }) {
   ];
 
   return (
-    <div className="flex flex-col gap-6 max-lg:contents">
+    <div className="flex flex-col gap-6 max-md:contents">
       {positions.map(({ caption, tone }, index) => (
         <PhotoBlock
           key={caption}
           src={product.imageUrls[index]}
           // The panel does not say what each photo shows, so neither does this.
           alt={`${product.name}, foto ${index + 1}`}
-          sizes="(min-width: 1024px) 45vw, 100vw"
+          sizes="(min-width: 768px) 45vw, 100vw"
           preload={index === 0}
           tone={tone}
           label={`${product.name} · ${caption}`}
-          className={index === 0 ? "max-lg:order-1" : "max-lg:order-3"}
+          className={index === 0 ? "max-md:order-1" : "max-md:order-3"}
         />
       ))}
     </div>

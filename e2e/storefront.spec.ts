@@ -476,3 +476,27 @@ test("o título da aba diz a tela e leva o nome da loja uma vez", async ({
   await signIn(page, "dona@avesso.test", "/admin/pedidos");
   await expect(page).toHaveTitle("Pedidos · Back office · AVESSO");
 });
+
+test("no celular, os filtros ficam atrás de um botão que diz o que está escolhido", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/catalogo");
+
+  const button = page.getByRole("button", { name: "Filtrar" });
+  const camisetas = page
+    .getByRole("main")
+    .getByRole("link", { name: "Camisetas" });
+
+  await expect(button).toHaveText("FiltrarTodas as peças");
+  await expect(camisetas).toBeHidden();
+
+  await button.click();
+  await expect(button).toHaveAttribute("aria-expanded", "true");
+  await camisetas.click();
+
+  await page.waitForURL(/categoria=camisetas/);
+  await expect(button).toHaveText("FiltrarCamisetas");
+  await expect(button).toBeFocused();
+  await expect(camisetas).toBeHidden();
+});

@@ -246,8 +246,13 @@ o backend. Ver §8.
 O canvas só desenha 1440px. Abaixo disso:
 
 - Padding lateral: 24px, 48px a partir de 768px, 96px a partir de 1024px.
-- O h1 de página usa o papel `h2` no celular e volta a `h1` em 768px; o h2 de
-  seção faz o mesmo com `h3` e `h2`.
+- O h1 de página usa o papel `h2` no celular e volta a `h1` em 768px (na PDP, em
+  1024px); o h2 de seção faz o mesmo com `h3` e `h2`.
+- O hero é quadrado no celular, para o título e o CTA caberem acima do rótulo.
+  `Em destaque` é 3-up a partir de 640px.
+- Os filtros do catálogo ficam atrás de um botão até 1024px: `Filtrar`, no desenho
+  do seletor de ordenação, com o que está escolhido. Escolher fecha o painel.
+- A PDP tem as duas colunas a partir de 768px, e a linha de tamanhos quebra.
 - As categorias do header entram no `Menu` até 1024px, um painel à direita. No
   celular os três atalhos ficam só com o ícone, e o nome continua para o leitor
   de tela.

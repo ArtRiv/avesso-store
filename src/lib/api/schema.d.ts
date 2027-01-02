@@ -2850,22 +2850,22 @@ export interface components {
         };
         RevenueTotalsResponse: {
             /**
-             * @description Total revenue in cents for the entire period.
+             * @description Goods plus freight, in integer cents.
              * @example 59920
              */
             revenueCents: number;
             /**
-             * @description Total goods subtotal in cents for the entire period.
+             * @description The goods alone, in integer cents.
              * @example 55930
              */
             itemsSubtotalCents: number;
             /**
-             * @description Total shipping in cents for the entire period.
+             * @description Freight alone, in integer cents.
              * @example 3990
              */
             shippingCents: number;
             /**
-             * @description Total paid orders in the entire period.
+             * @description Orders sold in the window.
              * @example 4
              */
             orderCount: number;
@@ -2891,9 +2891,13 @@ export interface components {
              * @example America/Sao_Paulo
              */
             timeZone: string;
-            /** @description Ascending, and **continuous**: a week or month with no sales comes back as zeros rather than as a gap, so a bar chart does not silently skip the bad week. Not paginated — a chart needs the whole series, and the window already bounds it. */
+            /**
+             * @description Ascending, and **continuous**: a week or month with no sales comes back as zeros rather than as a gap, so a bar chart does not silently skip the bad week. Not paginated — a chart needs the whole series, and the window already bounds it.
+             *
+             *     The first and the last are **clipped to the window**: they count only the sales inside `[from, to)`, even though `periodStart` names the whole week or month and may be earlier than `from`.
+             */
             buckets: components["schemas"]["RevenueBucketResponse"][];
-            /** @description Aggregated totals across the entire period. */
+            /** @description The sum of `buckets`, and so exactly the sales inside `[from, to)`: a total never includes a sale that no bucket shows. An order refunded later leaves the total of the period it was paid in. */
             totals: components["schemas"]["RevenueTotalsResponse"];
         };
         CartsReportResponse: {

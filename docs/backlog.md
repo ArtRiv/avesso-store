@@ -324,14 +324,14 @@ que recarregava a página, passou a funcionar como a de produtos.
 
 ---
 
-### FE-7 · `frontend` · A linha de totais dos relatórios
+### FE-7 · ✅ feito · A linha de totais dos relatórios
 
-Depende de **BE-2**. O artboard desenha quatro figuras sobre o gráfico —
-Receita, Itens, Frete, Pedidos — e a resposta não tem soma da janela, então
-hoje a tela diz isso no lugar da linha. Quando o `totals` existir, a linha entra
-e a frase sai.
+Depende de **BE-2**.
 
-Não comece esta antes da BE-2 estar implantada e o `pnpm api:types` regenerado.
+**Feito.** Sobre o gráfico ficam as quatro figuras do artboard — Receita, Itens,
+Frete, Pedidos — lidas do `totals` de `GET /reports/revenue`. A tela não soma
+nada: o `totals` cobre exatamente as vendas dentro da janela, e um pedido
+reembolsado depois continua no total do período em que foi pago.
 
 ---
 
@@ -364,7 +364,11 @@ Provavelmente `STRIPE_LOCALE`, com `auto` como padrão.
 
 ---
 
-### BE-2 · `commerce-core` · Totais da janela em `/reports/revenue`
+### BE-2 · ✅ feito · `commerce-core` · Totais da janela em `/reports/revenue`
+
+**Feito.** A resposta traz `totals` ao lado de `buckets`, e o spec diz que o
+primeiro e o último bucket são recortados na janela. O que segue é o pedido
+original.
 
 Já registrado no `README.md` em "Divergências conhecidas — em aberto". O
 `RevenueReportResponse` traz `buckets` e nenhuma soma da janela, e somar no

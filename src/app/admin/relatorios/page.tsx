@@ -316,6 +316,9 @@ function CartsBand({ result }: { result: Result<Carts> }) {
   );
 }
 
+const FIGURE_VALUE =
+  "font-mono text-[18px] leading-[1.1] font-medium tracking-[-0.02em] tabular-nums lg:text-[22px] 2xl:text-[28px]";
+
 /**
  * Exibição destacada de métrica numérica.
  */
@@ -323,9 +326,17 @@ function Figure({ label, value }: { label: string; value: number | string }) {
   return (
     <div className="flex flex-col gap-2">
       <span className="type-meta text-admin-dim">{label}</span>
-      <span className="font-mono text-[18px] leading-[1.1] font-medium tracking-[-0.02em] tabular-nums lg:text-[22px] 2xl:text-[28px]">
-        {value}
-      </span>
+      <span className={FIGURE_VALUE}>{value}</span>
+    </div>
+  );
+}
+
+/** A figure of the window, read out with its label. */
+function Total({ label, value }: { label: string; value: number | string }) {
+  return (
+    <div className="flex flex-col gap-2">
+      <dt className="type-meta text-admin-dim">{label}</dt>
+      <dd className={FIGURE_VALUE}>{value}</dd>
     </div>
   );
 }
@@ -381,31 +392,25 @@ function RevenueCard({
         }
       />
 
-      {totals ? (
-        <div className="grid grid-cols-2 gap-x-6 gap-y-6 border-y border-admin-hairline px-5 py-5 md:px-7 md:py-6 lg:grid-cols-4">
-          <Figure
-            label="Receita do período"
-            value={formatBRL(totals.revenueCents)}
-          />
-          <Figure
-            label="Produtos"
-            value={formatBRL(totals.itemsSubtotalCents)}
-          />
-          <Figure
-            label="Frete"
-            value={formatBRL(totals.shippingCents)}
-          />
-          <Figure
-            label="Pedidos pagos"
-            value={totals.orderCount}
-          />
-        </div>
-      ) : null}
+      {/* Wraps as the carts band does: a large sum takes a line of its own
+          on a phone instead of running into its neighbour. */}
+      <div
+        role="group"
+        aria-label="Totais do período"
+        className="border-y border-admin-hairline px-5 py-5 md:px-7 md:py-6"
+      >
+        <dl className="flex flex-wrap gap-x-10 gap-y-5 md:gap-x-16">
+          <Total label="Receita" value={formatBRL(totals.revenueCents)} />
+          <Total label="Itens" value={formatBRL(totals.itemsSubtotalCents)} />
+          <Total label="Frete" value={formatBRL(totals.shippingCents)} />
+          <Total label="Pedidos" value={totals.orderCount} />
+        </dl>
+      </div>
 
       <div className="flex flex-col gap-6 px-5 py-5 md:px-7 md:py-6">
         {buckets.length === 0 ? (
           <p className="text-small text-muted">
-            A janela não cobre nenhum período inteiro.
+            A janela não cobre nenhum período.
           </p>
         ) : (
           <>

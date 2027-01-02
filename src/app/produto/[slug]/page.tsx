@@ -6,6 +6,7 @@ import { ProductTile } from "@/components/product-tile";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { TextLink } from "@/components/text-link";
+import { peekCart } from "@/lib/cart";
 import { formatBRL } from "@/lib/format";
 import { getProduct, listProducts, type Product } from "@/lib/catalog";
 import { toneFor, type Tone } from "@/lib/product-tone";
@@ -53,7 +54,10 @@ export default async function ProductPage(
   }
 
   const category = product.categories[0];
-  const related = await findRelated(product);
+  const [related, cart] = await Promise.all([findRelated(product), peekCart()]);
+  const inBag = Object.fromEntries(
+    (cart?.items ?? []).map((item) => [item.variantId, item.quantity]),
+  );
 
   return (
     <>
@@ -93,6 +97,7 @@ export default async function ProductPage(
             <AddToBag
               variants={product.variants}
               stockQuantity={product.stockQuantity}
+              inBag={inBag}
             />
 
             <SpecTable product={product} categoryName={category?.name} />

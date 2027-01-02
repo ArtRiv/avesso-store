@@ -188,3 +188,55 @@ test.describe("Sacola", () => {
     await expectNoSidewaysScroll(page);
   });
 });
+
+test.describe("Página da peça", () => {
+  test("o botão diz quantas unidades do tamanho já estão na sacola", async ({
+    page,
+  }) => {
+    await signIn(page, "cliente@avesso.test", "/sacola");
+    await page.goto("/produto/camiseta-basica");
+
+    await page.getByRole("button", { name: "M", exact: true }).click();
+    await page.getByRole("button", { name: "Adicionar à sacola" }).click();
+    await page.getByRole("button", { name: "Na sacola (1)" }).click();
+    await expect(page.getByRole("button", { name: "Na sacola (2)" })).toBeVisible();
+
+    // The count is the bag's, not this visit's.
+    await page.reload();
+    await page.getByRole("button", { name: "M", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Na sacola (2)" })).toBeVisible();
+    await page.getByRole("button", { name: "P", exact: true }).click();
+    await expect(
+      page.getByRole("button", { name: "Adicionar à sacola" }),
+    ).toBeVisible();
+
+    await page.request.delete("/api/cart/items/var-m");
+  });
+
+  test("sem tamanho, o botão explica o que falta, sem mover nada", async ({
+    page,
+  }) => {
+    for (const width of [1280, 375]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto("/produto/camiseta-basica");
+
+      const button = page.getByRole("button", { name: "Adicionar à sacola" });
+      const hint = page.getByRole("tooltip");
+
+      await expect(button).toHaveAccessibleDescription("Escolha um tamanho.");
+      await expect(hint).toBeHidden();
+      // Focus would scroll to it on a phone, and that is not what is measured.
+      await button.scrollIntoViewIfNeeded();
+      const before = await button.boundingBox();
+
+      await button.focus();
+      await expect(hint).toBeVisible();
+      expect(await button.boundingBox()).toEqual(before);
+      await expectNoSidewaysScroll(page);
+
+      // The badge is as wide as its text, not as its column.
+      const badge = await page.getByText("Em estoque").boundingBox();
+      expect(badge!.width).toBeLessThan(before!.width / 2);
+    }
+  });
+});

@@ -220,7 +220,7 @@ sacola e a sacola vazia passaram a caber em 375px.
 
 ---
 
-### FE-4 · `frontend` · PDP: o feedback de adicionar, o aviso de tamanho, o badge
+### FE-4 · ✅ feito · PDP: o feedback de adicionar, o aviso de tamanho, o badge
 
 Três comentários da mesma tela.
 
@@ -248,6 +248,13 @@ Três comentários da mesma tela.
    contêiner na PDP.
 
 **Cuidado com o §7.** Nada de sombra e nada de canto arredondado no tooltip.
+
+**Feito.** O número no botão é o da sacola de verdade, por tamanho, e continua
+certo depois de recarregar a página. O tooltip abre com o mouse, com o foco do
+teclado e com um toque, e o leitor de tela lê o texto com o botão. Para isso o
+botão sem tamanho deixou de ser `disabled` e passou a `aria-disabled`: um botão
+desabilitado não recebe foco nem hover, e não tem como explicar o que falta. O
+badge encolheu no próprio `Badge`, então vale em qualquer coluna.
 
 ---
 

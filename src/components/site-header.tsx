@@ -6,8 +6,8 @@ import { MobileMenu } from "@/components/mobile-menu";
 import { StoreLogo } from "@/components/store-logo";
 import { textLinkClass } from "@/components/text-link";
 import { listCategories } from "@/lib/catalog";
-import { customerApi, hasSession, sessionProfile } from "@/lib/auth/session";
-import { unwrap } from "@/lib/api/client";
+import { peekCart } from "@/lib/cart";
+import { hasSession, sessionProfile } from "@/lib/auth/session";
 import { cn } from "@/lib/utils";
 
 /**
@@ -21,12 +21,14 @@ import { cn } from "@/lib/utils";
  * appearing in the header of the store that owns it.
  */
 export async function SiteHeader() {
-  const [categories, signedIn, profile, itemCount] = await Promise.all([
+  const [categories, signedIn, profile, cart] = await Promise.all([
     listCategories(),
     hasSession(),
     sessionProfile(),
-    countSacola(),
+    peekCart(),
   ]);
+  // No count for a visitor: there is no guest cart, and zero would claim one.
+  const itemCount = cart?.itemCount ?? null;
 
   return (
     <header className="flex h-20 flex-none items-center justify-between border-b border-hairline px-6 md:px-12 lg:px-24">
@@ -99,26 +101,4 @@ export async function SiteHeader() {
       </div>
     </header>
   );
-}
-
-/**
- * How many pieces are in the sacola, or null when nobody is signed in — there
- * is no guest cart, so an anonymous visitor has no count to show rather than a
- * count of zero.
- *
- * A failure is also null: the header must render even when the API is waking
- * up from hibernation, and a missing number is better than a broken page.
- */
-async function countSacola(): Promise<number | null> {
-  const api = await customerApi();
-
-  if (!api) {
-    return null;
-  }
-
-  try {
-    return unwrap(await api.GET("/cart")).itemCount;
-  } catch {
-    return null;
-  }
 }

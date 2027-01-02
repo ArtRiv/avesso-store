@@ -40,7 +40,9 @@ export function Badge({
   return (
     <span
       className={cn(
-        "type-meta inline-block border bg-transparent px-2 py-1",
+        // `w-fit` because a flex column stretches its children, and a badge as
+        // wide as the column reads as a field.
+        "type-meta inline-block w-fit border bg-transparent px-2 py-1",
         TONE_CLASS[tone],
         className,
       )}

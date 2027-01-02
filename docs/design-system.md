@@ -77,6 +77,9 @@ letter-spacing:.08em; text-transform:uppercase;
 
 **Botão desabilitado** — `background:#E4E0D8; color:#6B6560; border:none`
 
+**Tooltip** — `background:#0A0A0A; color:#FFFFFF; padding:8px 12px; font:400 14px/1.5 Archivo`,
+canto reto, sem sombra. Abre no hover, no foco e no toque. Só existe um: `Escolha um tamanho.`, no CTA da PDP.
+
 **Botão de recuperação (só no conflito de estoque)** — igual ao primário, com `background:#B0431E`
 
 **Campo**
@@ -160,7 +163,8 @@ não filtra por preço.
 **04 — PDP**: breadcrumb `Catálogo / Camisetas / <nome>` · coluna esquerda
 com 3 imagens empilhadas (não é carrossel) · coluna direita sticky:
 h1, preço, descrição, `Tamanho` + `Guia de medidas`, linha de tamanhos,
-nota de indisponibilidade, badge de estoque, CTA full-width, nota de frete,
+nota de indisponibilidade, badge de estoque, CTA full-width (`Na sacola (N)` quando o
+tamanho já está na sacola), nota de frete,
 tabela de specs em grid `1fr 2fr` separada por fios · `Você também pode gostar` 4-up.
 
 **05 — Parede de login**: o painel substitui o CTA na coluna direita.

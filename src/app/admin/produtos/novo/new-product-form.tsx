@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { PlusIcon, TrashIcon } from "@/components/admin-icons";
-import { Card, PageHeader } from "@/components/admin/page-parts";
+import { Card, ICON_BUTTON, PageHeader } from "@/components/admin/page-parts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -121,8 +121,8 @@ export function NewProductForm({ categories }: { categories: Category[] }) {
         </p>
       ) : null}
 
-      <div className="grid grid-cols-3 items-start gap-6">
-        <div className="col-span-2 flex flex-col gap-6">
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-3">
+        <div className="flex min-w-0 flex-col gap-6 xl:col-span-2">
           <Card title="Dados">
             <div className="flex flex-col gap-2">
               <Label htmlFor="name">Nome</Label>
@@ -196,7 +196,7 @@ export function NewProductForm({ categories }: { categories: Category[] }) {
                 onChange={(event) => {
                   setDescription(event.target.value);
                 }}
-                className="min-h-24 w-full rounded-[2px] border border-hairline bg-paper p-3.5 text-[15px] leading-relaxed outline-none focus-visible:border-ink"
+                className="min-h-24 w-full rounded-[2px] border border-hairline bg-paper p-3.5 text-[15px] leading-relaxed focus-visible:border-ink focus-visible:-outline-offset-2"
               />
             </div>
           </Card>
@@ -209,7 +209,7 @@ export function NewProductForm({ categories }: { categories: Category[] }) {
               {sizes.map((label, index) => (
                 <span
                   key={`${label}-${String(index)}`}
-                  className="flex h-9 items-center gap-2 border border-admin-hairline px-3 font-mono text-[14px]"
+                  className="flex h-9 items-center border border-admin-hairline pl-3 font-mono text-[14px]"
                 >
                   {label}
                   <button
@@ -218,7 +218,7 @@ export function NewProductForm({ categories }: { categories: Category[] }) {
                     onClick={() => {
                       setSizes(sizes.filter((_, i) => i !== index));
                     }}
-                    className="text-admin-dim hover:text-clay"
+                    className={`${ICON_BUTTON} text-admin-dim hover:text-clay`}
                   >
                     <TrashIcon size={13} />
                   </button>

@@ -95,7 +95,10 @@ export function AdminShell({
           <BackOfficeIcon className="text-ink" />
           <span className="type-meta tracking-[0.22em]">Back office</span>
           <span className="hidden h-5 w-px bg-admin-hairline md:block" />
-          <Link href="/" className="type-meta text-muted hover:text-rust">
+          <Link
+            href="/"
+            className="type-meta flex min-h-9 items-center text-muted hover:text-rust"
+          >
             AVESSO
           </Link>
         </div>
@@ -140,7 +143,11 @@ export function AdminShell({
         <div className="flex min-w-0 flex-grow flex-col">
           <FilterNavigationProvider>
             <FilterWaitBar label="Atualizando a tela" className="-mb-0.5" />
-            <main className="flex flex-grow flex-col gap-7 px-4 pt-6 pb-16 md:px-12 md:pt-8">
+            <main
+              id="conteudo"
+              tabIndex={-1}
+              className="flex flex-grow flex-col gap-7 px-4 pt-6 pb-16 md:px-12 md:pt-8"
+            >
               {children}
             </main>
           </FilterNavigationProvider>
@@ -148,6 +155,25 @@ export function AdminShell({
       </div>
     </div>
   );
+}
+
+/** On a phone the rail scrolls sideways, and the open section may be off it. */
+function reveal(link: HTMLAnchorElement | null) {
+  // Not scrollIntoView, which would move the page up or down as well.
+  const rail = link?.closest("nav");
+
+  if (!link || !rail) {
+    return;
+  }
+
+  const item = link.getBoundingClientRect();
+  const view = rail.getBoundingClientRect();
+
+  if (item.left < view.left) {
+    rail.scrollLeft -= view.left - item.left;
+  } else if (item.right > view.right) {
+    rail.scrollLeft += item.right - view.right;
+  }
 }
 
 function RailLink({
@@ -166,6 +192,7 @@ function RailLink({
 
   return (
     <Link
+      ref={active ? reveal : undefined}
       href={href}
       aria-current={active ? "page" : undefined}
       className={cn(

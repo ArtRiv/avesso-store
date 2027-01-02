@@ -6,8 +6,13 @@ import { cn } from "@/lib/utils";
  * Estilo base para links textuais: sem sublinhado por padrão e transição para rust no hover.
  */
 export const textLinkClass = cn(
-  "outline-none transition-colors duration-100 hover:text-rust",
-  "focus-visible:outline-1 focus-visible:outline-ink focus-visible:outline-offset-2",
+  "transition-colors duration-100 hover:text-rust",
+);
+
+/** A control of the store's header: the icon is small, what can be tapped is not. */
+export const headerLinkClass = cn(
+  textLinkClass,
+  "type-meta flex h-11 items-center gap-2 px-1.5",
 );
 
 export function TextLink({

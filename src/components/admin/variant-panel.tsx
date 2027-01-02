@@ -8,6 +8,7 @@ import {
   PlusIcon,
   TrashIcon,
 } from "@/components/admin-icons";
+import { ICON_BUTTON } from "@/components/admin/page-parts";
 import { RemoveVariantDialog } from "@/components/admin/remove-variant-dialog";
 import { Badge } from "@/components/badge";
 import { Button } from "@/components/ui/button";
@@ -155,7 +156,7 @@ export function VariantPanel({
       ) : null}
 
       <div className="flex flex-col">
-        <div className="grid grid-cols-[32px_1fr_120px_96px] items-center gap-4 border-b border-admin-hairline pb-2.5">
+        <div className="grid grid-cols-[36px_1fr_72px_72px] items-center gap-2 md:grid-cols-[36px_1fr_120px_96px] md:gap-4 border-b border-admin-hairline pb-2.5">
           <span />
           <span className="type-meta text-admin-dim">Rótulo</span>
           <span className="type-meta text-right text-admin-dim">Estoque</span>
@@ -333,7 +334,7 @@ export function VariantPanel({
         />
       ) : null}
 
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         {adding ? (
           <AddVariant
             busy={busy}
@@ -428,7 +429,7 @@ function VariantRow({
         onDrop();
       }}
       onDragEnd={onDrop}
-      className={`grid grid-cols-[32px_1fr_120px_96px] items-center gap-4 border-b border-admin-hairline py-3 ${
+      className={`grid grid-cols-[36px_1fr_72px_72px] items-center gap-2 md:grid-cols-[36px_1fr_120px_96px] md:gap-4 border-b border-admin-hairline py-3 ${
         renaming ? "items-start bg-[#FAF9F7]" : ""
       }`}
     >
@@ -452,7 +453,7 @@ function VariantRow({
             onMove(1);
           }
         }}
-        className="cursor-grab text-admin-dim outline-none focus-visible:outline-1 focus-visible:outline-ink disabled:cursor-default"
+        className={`${ICON_BUTTON} cursor-grab text-admin-dim disabled:cursor-default`}
       >
         <DragHandleIcon />
       </button>
@@ -491,19 +492,20 @@ function VariantRow({
 
       <StockField
         key={variant.stockQuantity}
+        label={`Estoque de ${variant.label}`}
         value={variant.stockQuantity}
         disabled={busy || renaming || variant.isArchived}
         onCommit={onStock}
       />
 
-      <div className="flex justify-end gap-3">
+      <div className="flex justify-end">
         {renaming ? null : variant.isArchived ? (
           <button
             type="button"
             aria-label={`Desarquivar ${variant.label}`}
             disabled={busy}
             onClick={onUnarchive}
-            className="type-meta text-[11px] text-muted outline-none hover:text-ink focus-visible:outline-1 focus-visible:outline-ink disabled:text-admin-hairline cursor-pointer"
+            className="type-meta min-h-9 cursor-pointer text-[11px] text-muted hover:text-ink disabled:text-admin-hairline"
           >
             Desarquivar
           </button>
@@ -514,7 +516,7 @@ function VariantRow({
               aria-label={`Renomear ${variant.label}`}
               disabled={busy}
               onClick={onStartRename}
-              className="text-muted outline-none hover:text-ink focus-visible:outline-1 focus-visible:outline-ink disabled:text-admin-hairline"
+              className={`${ICON_BUTTON} text-muted hover:text-ink disabled:text-admin-hairline`}
             >
               <PencilIcon />
             </button>
@@ -523,7 +525,7 @@ function VariantRow({
               aria-label={`Remover ${variant.label}`}
               disabled={busy}
               onClick={onRemove}
-              className="text-muted outline-none hover:text-clay focus-visible:outline-1 focus-visible:outline-ink disabled:text-admin-hairline"
+              className={`${ICON_BUTTON} text-muted hover:text-clay disabled:text-admin-hairline`}
             >
               <TrashIcon />
             </button>
@@ -602,6 +604,7 @@ function RenameField({
           type="number"
           min={1}
           placeholder="Alt (cm)"
+          aria-label="Altura em centímetros"
           value={height}
           className="w-16 font-mono text-[12px]"
           onChange={(e) => setHeight(e.target.value)}
@@ -611,6 +614,7 @@ function RenameField({
           type="number"
           min={1}
           placeholder="Larg (cm)"
+          aria-label="Largura em centímetros"
           value={width}
           className="w-16 font-mono text-[12px]"
           onChange={(e) => setWidth(e.target.value)}
@@ -620,20 +624,25 @@ function RenameField({
           type="number"
           min={1}
           placeholder="Comp (cm)"
+          aria-label="Comprimento em centímetros"
           value={length}
           className="w-16 font-mono text-[12px]"
           onChange={(e) => setLength(e.target.value)}
         />
       </div>
-      {error ? <p className="text-[13px] text-clay">{error}</p> : null}
+      {error ? (
+        <p role="alert" className="text-[13px] text-clay">
+          {error}
+        </p>
+      ) : null}
       <div className="flex gap-3">
-        <button type="submit" className="type-meta text-[11px] hover:text-rust">
+        <button type="submit" className="type-meta min-h-6 text-[11px] hover:text-rust">
           Salvar
         </button>
         <button
           type="button"
           onClick={onCancel}
-          className="type-meta text-[11px] text-muted hover:text-rust"
+          className="type-meta min-h-6 text-[11px] text-muted hover:text-rust"
         >
           Cancelar
         </button>
@@ -650,10 +659,12 @@ function RenameField({
  * edit cannot linger looking saved.
  */
 function StockField({
+  label,
   value,
   disabled,
   onCommit,
 }: {
+  label: string;
   value: number;
   disabled: boolean;
   onCommit: (quantity: number) => Promise<boolean>;
@@ -679,7 +690,7 @@ function StockField({
       inputMode="numeric"
       disabled={disabled}
       value={text}
-      aria-label="Estoque"
+      aria-label={label}
       className="text-right font-mono tabular-nums"
       onChange={(event) => {
         setText(event.target.value);
@@ -756,6 +767,7 @@ function AddVariant({
         type="number"
         min={1}
         placeholder="Alt (cm)"
+        aria-label="Altura em centímetros"
         value={height}
         className="w-24 font-mono text-[12px]"
         onChange={(e) => setHeight(e.target.value)}
@@ -765,6 +777,7 @@ function AddVariant({
         type="number"
         min={1}
         placeholder="Larg (cm)"
+        aria-label="Largura em centímetros"
         value={width}
         className="w-24 font-mono text-[12px]"
         onChange={(e) => setWidth(e.target.value)}
@@ -774,6 +787,7 @@ function AddVariant({
         type="number"
         min={1}
         placeholder="Comp (cm)"
+        aria-label="Comprimento em centímetros"
         value={length}
         className="w-24 font-mono text-[12px]"
         onChange={(e) => setLength(e.target.value)}

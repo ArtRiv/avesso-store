@@ -12,7 +12,12 @@ import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { nullWhenDown } from "@/lib/api/unavailable";
 import { cn } from "@/lib/utils";
-import { countProducts, listCategories, listProducts } from "@/lib/catalog";
+import {
+  countProducts,
+  listCategories,
+  listNavigation,
+  listProducts,
+} from "@/lib/catalog";
 import {
   bandBounds,
   catalogHref,
@@ -24,13 +29,22 @@ import {
 } from "@/lib/catalog-filters";
 
 import { CatalogControls } from "./catalog-controls";
+import { FilterDisclosure } from "./filter-disclosure";
 import { FilterRail } from "./filter-rail";
 
-export const metadata: Metadata = {
-  title: "Catálogo · AVESSO",
-  description:
-    "As doze peças da AVESSO: camisetas, moletons, calças e acessórios.",
-};
+/** Named after the category on screen, so a tab and a saved link say which. */
+export async function generateMetadata(
+  props: PageProps<"/catalogo">,
+): Promise<Metadata> {
+  const { category } = parseFilters(await props.searchParams);
+  const shown = (await listNavigation()).find(({ slug }) => slug === category);
+
+  return {
+    title: shown?.name ?? "Catálogo",
+    description:
+      "As doze peças da AVESSO: camisetas, moletons, calças e acessórios.",
+  };
+}
 
 /**
  * Página do catálogo de produtos.
@@ -45,8 +59,12 @@ export default async function CatalogPage(props: PageProps<"/catalogo">) {
     return (
       <>
         <SiteHeader />
-        <main className="flex flex-1 flex-col gap-12 px-6 pt-12 pb-24 md:px-12 lg:px-24 lg:pt-16">
-          <h1 className="text-h1">Catálogo</h1>
+        <main
+          id="conteudo"
+          tabIndex={-1}
+          className="flex flex-1 flex-col gap-12 px-6 pt-12 pb-24 md:px-12 lg:px-24 lg:pt-16"
+        >
+          <h1 className="text-h2 md:text-h1">Catálogo</h1>
           <CatalogUnavailable />
         </main>
         <SiteFooter />
@@ -61,10 +79,14 @@ export default async function CatalogPage(props: PageProps<"/catalogo">) {
     <>
       <SiteHeader />
 
-      <main className="flex flex-1 flex-col">
+      <main
+        id="conteudo"
+        tabIndex={-1}
+        className="flex flex-1 flex-col"
+      >
         <FilterNavigationProvider>
-          <div className="flex flex-col gap-8 px-6 pt-12 md:px-12 lg:px-24 lg:pt-16">
-            <h1 className="text-h1">Catálogo</h1>
+          <div className="flex flex-col gap-8 px-6 pt-8 md:px-12 md:pt-12 lg:px-24 lg:pt-16">
+            <h1 className="text-h2 md:text-h1">Catálogo</h1>
 
             <div className="flex flex-col gap-4 border-t border-b border-hairline py-4 lg:flex-row lg:items-center lg:justify-between">
               <p role="status" className="type-meta">
@@ -80,13 +102,15 @@ export default async function CatalogPage(props: PageProps<"/catalogo">) {
             className="-mt-px mx-6 md:mx-12 lg:mx-24"
           />
 
-          <div className="grid grid-cols-1 gap-12 px-6 pt-12 pb-24 md:px-12 lg:grid-cols-[3fr_9fr] lg:gap-16 lg:px-24">
-            <FilterRail
-              filters={filters}
-              categories={scopedCategories}
-              totalCount={totalCount}
-              bandCounts={bandCounts}
-            />
+          <div className="grid grid-cols-1 gap-8 px-6 pt-4 pb-24 md:px-12 lg:grid-cols-[3fr_9fr] lg:gap-16 lg:px-24 lg:pt-12">
+            <FilterDisclosure summary={chosenFilters(filters, scopedCategories)}>
+              <FilterRail
+                filters={filters}
+                categories={scopedCategories}
+                totalCount={totalCount}
+                bandCounts={bandCounts}
+              />
+            </FilterDisclosure>
 
             <FilterResults className="flex flex-col gap-16">
               {page.items.length > 0 ? (
@@ -120,6 +144,19 @@ export default async function CatalogPage(props: PageProps<"/catalogo">) {
   );
 }
 
+/** `Camisetas · até R$ 149,90`, or what the catalogue shows with no filter. */
+function chosenFilters(
+  filters: CatalogFilters,
+  categories: readonly { name: string; slug: string }[],
+): string {
+  const chosen = [
+    categories.find(({ slug }) => slug === filters.category)?.name,
+    PRICE_BANDS.find(({ value }) => value === filters.band)?.label,
+  ].filter(Boolean);
+
+  return chosen.join(" · ") || "Todas as peças";
+}
+
 /** Everything the screen counts and lists. It is shown whole or not at all. */
 async function readCatalog(filters: CatalogFilters) {
   const [page, categories, totalCount, bandCounts] = await Promise.all([
@@ -150,7 +187,7 @@ function EmptyResult({ filters }: { filters: CatalogFilters }) {
       </p>
       <FilterLink
         href="/catalogo"
-        className="type-meta text-rust outline-none hover:underline focus-visible:outline-1 focus-visible:outline-ink focus-visible:outline-offset-2"
+        className="type-meta py-2 text-rust hover:underline"
       >
         Ver as doze peças
       </FilterLink>
@@ -173,22 +210,24 @@ function Pagination({
   const pages = Array.from({ length: lastPage }, (_, index) => index + 1);
 
   return (
-    <nav className="type-meta flex items-center justify-between border-t border-hairline pt-6">
+    <nav
+      aria-label="Páginas"
+      className="type-meta flex items-center justify-between border-t border-hairline pt-6"
+    >
       <Step
         href={catalogHref(filters, { page: page - 1 })}
         enabled={page > 1}
         label="Anterior"
       />
 
-      <ul className="flex gap-2">
+      <ul className="flex flex-wrap justify-center gap-2">
         {pages.map((number) => (
           <li key={number}>
             <FilterLink
               href={catalogHref(filters, { page: number })}
               aria-current={number === page ? "page" : undefined}
               className={cn(
-                "flex size-8 items-center justify-center border outline-none",
-                "focus-visible:outline-1 focus-visible:outline-ink focus-visible:outline-offset-2",
+                "flex size-8 items-center justify-center border",
                 number === page
                   ? "border-ink"
                   : "border-transparent text-muted hover:text-rust",
@@ -223,10 +262,7 @@ function Step({
   }
 
   return (
-    <FilterLink
-      href={href}
-      className="outline-none hover:text-rust focus-visible:outline-1 focus-visible:outline-ink focus-visible:outline-offset-2"
-    >
+    <FilterLink href={href} className="py-2 hover:text-rust">
       {label}
     </FilterLink>
   );

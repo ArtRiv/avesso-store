@@ -390,13 +390,19 @@ export function IntegrationsView({
       />
 
       {message ? (
-        <div className="border border-green-800/40 bg-green-950/20 px-4 py-3 text-sm text-green-300">
+        <div
+          role="status"
+          className="border-l-2 border-moss py-3 pl-3.5 text-small text-moss"
+        >
           {message}
         </div>
       ) : null}
 
       {error ? (
-        <div className="border border-red-800/40 bg-red-950/20 px-4 py-3 text-sm text-red-300">
+        <div
+          role="alert"
+          className="border-l-2 border-clay py-3 pl-3.5 text-small text-clay"
+        >
           {error}
         </div>
       ) : null}
@@ -449,7 +455,7 @@ export function IntegrationsView({
                 ) : null}
                 <div className="flex justify-between">
                   <span className="type-meta text-xs">Segurança:</span>
-                  <span className="text-xs text-emerald-400">
+                  <span className="text-xs text-moss">
                     Criptografia AES-256-GCM em Repouso
                   </span>
                 </div>
@@ -557,7 +563,7 @@ export function IntegrationsView({
                 ) : null}
                 <div className="flex justify-between">
                   <span className="type-meta text-xs">Segurança:</span>
-                  <span className="text-xs text-emerald-400">
+                  <span className="text-xs text-moss">
                     Criptografia AES-256-GCM em Repouso
                   </span>
                 </div>
@@ -663,7 +669,7 @@ export function IntegrationsView({
                 ) : null}
                 <div className="flex justify-between">
                   <span className="type-meta text-xs">Conformidade DPP:</span>
-                  <span className="text-xs text-emerald-400">
+                  <span className="text-xs text-moss">
                     Criptografia AES-256-GCM em Repouso
                   </span>
                 </div>

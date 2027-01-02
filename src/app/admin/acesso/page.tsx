@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
@@ -7,6 +8,8 @@ import { NOT_A_MANAGER } from "@/lib/admin/staff-route";
 import { unwrap } from "@/lib/api/client";
 
 import { StaffView } from "./staff-view";
+
+export const metadata: Metadata = { title: "Acesso" };
 
 const PER_PAGE = 20;
 

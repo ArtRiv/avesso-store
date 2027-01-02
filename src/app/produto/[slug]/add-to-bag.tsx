@@ -138,6 +138,8 @@ export function AddToBag({
         ) : null}
 
         <AuthPanel
+          heading="h2"
+          takeFocus
           title="Entre para montar sua sacola"
           note={
             selected && sized
@@ -303,7 +305,7 @@ function SizeRow({
         <span className="type-meta text-muted">Guia de medidas</span>
       </div>
 
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         {variants.map((variant) => (
           <SizeCell
             key={variant.id}
@@ -320,7 +322,8 @@ function SizeRow({
         ))}
       </div>
 
-      {unavailable.length > 0 ? (
+      {/* With none left, the badge below already says so. */}
+      {unavailable.length > 0 && unavailable.length < variants.length ? (
         <p className="text-small text-muted">
           {unavailable.map((v) => v.label).join(", ")}{" "}
           {unavailable.length === 1 ? "indisponível" : "indisponíveis"} nesta

@@ -6,7 +6,7 @@ import { safeReturnTo } from "@/lib/auth/return-to";
 import { SignInPanel } from "./sign-in-panel";
 
 export const metadata: Metadata = {
-  title: "Entrar · AVESSO",
+  title: "Entrar",
   description: "Entre na sua conta AVESSO.",
 };
 

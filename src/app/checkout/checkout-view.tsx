@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import {
   apiFetch,
@@ -19,6 +19,7 @@ import { ProductImage } from "@/components/product-image";
 import { cn } from "@/lib/utils";
 import { formatBRL, formatEta, formatPostalCode } from "@/lib/format";
 import type { PaymentMethods } from "@/lib/payment";
+import { usePageRestored } from "@/lib/use-page-restored";
 import type { ProductPhotos } from "@/lib/product-photos";
 import type { components } from "@/lib/api/schema";
 
@@ -79,6 +80,15 @@ export function CheckoutView({
   // cleared: from then on this screen only points at the customer's orders.
   const [orderMayExist, setOrderMayExist] = useState(false);
   const payment = usePaymentChoice(paymentMethods);
+
+  // Left for the payment page with the button off, and back from there: the
+  // order was made and took the sacola with it.
+  usePageRestored(() => {
+    if (placing) {
+      setPlacing(false);
+      setOrderMayExist(true);
+    }
+  });
 
   const [removed, setRemoved] = useState<CartItem[]>([]);
   const [previousTotalCents, setPreviousTotalCents] = useState<number | null>(
@@ -393,14 +403,15 @@ export function CheckoutView({
   return (
     <div className="grid items-start gap-12 px-6 py-10 md:px-12 lg:grid-cols-[8fr_4fr] lg:gap-16 lg:px-24 lg:py-16">
       <div className="flex min-w-0 flex-col gap-12">
-        <h1 className="text-h1">Finalizar pedido</h1>
+        <h1 className="text-h2 md:text-h1">Finalizar pedido</h1>
 
         <Section number="01" title="Entrega">
           <div className="flex items-end gap-3">
-            <div className="flex w-[220px] flex-col gap-2">
+            <div className="flex min-w-0 flex-1 flex-col gap-2 sm:max-w-[220px]">
               <Label htmlFor="checkout-cep">CEP</Label>
               <Input
                 id="checkout-cep"
+                required
                 inputMode="numeric"
                 autoComplete="postal-code"
                 className="font-mono"
@@ -416,14 +427,16 @@ export function CheckoutView({
               disabled={quoting || loadingCep || postalCode.length < CEP_LENGTH}
               onClick={() => void quoteFreight(postalCode)}
             >
-              {quoting || loadingCep ? "Buscando..." : "Calcular frete"}
+              {quoting || loadingCep ? "Buscando" : "Calcular frete"}
             </Button>
           </div>
 
-          <div className="grid grid-cols-[3fr_1fr] gap-4">
+          <div className="grid grid-cols-4 gap-4">
             <Field
               id="checkout-street"
               label="Endereço (Rua, Av.)"
+              boxClassName="col-span-4 sm:col-span-3"
+              required
               autoComplete="address-line1"
               placeholder="Rua Aurora"
               value={address.street}
@@ -432,6 +445,8 @@ export function CheckoutView({
             <Field
               id="checkout-number"
               label="Número"
+              boxClassName="col-span-2 sm:col-span-1"
+              required
               ref={numberInputRef}
               placeholder="148"
               value={address.number}
@@ -440,14 +455,17 @@ export function CheckoutView({
             <Field
               id="checkout-complement"
               label="Complemento"
+              boxClassName="col-span-2"
               autoComplete="address-line2"
-              placeholder="Apto 42 (opcional)"
+              placeholder="Opcional"
               value={address.complement}
               onChange={(complement) => setAddress({ ...address, complement })}
             />
             <Field
               id="checkout-neighborhood"
               label="Bairro"
+              boxClassName="col-span-4 sm:col-span-2"
+              autoComplete="address-level3"
               placeholder="Bela Vista"
               value={address.neighborhood}
               onChange={(neighborhood) =>
@@ -457,6 +475,8 @@ export function CheckoutView({
             <Field
               id="checkout-city"
               label="Cidade"
+              boxClassName="col-span-3"
+              required
               autoComplete="address-level2"
               placeholder="São Paulo"
               value={address.city}
@@ -465,6 +485,7 @@ export function CheckoutView({
             <Field
               id="checkout-state"
               label="UF"
+              required
               autoComplete="address-level1"
               placeholder="SP"
               maxLength={2}
@@ -617,7 +638,7 @@ function Section({
     <section className="flex flex-col gap-6 border-t border-ink pt-6">
       <div className="flex items-baseline gap-4">
         <span className="type-meta">{number}</span>
-        <h2 className="text-h2">{title}</h2>
+        <h2 className="text-h3 md:text-h2">{title}</h2>
       </div>
       {children}
     </section>
@@ -630,6 +651,7 @@ function Field({
   value,
   onChange,
   className,
+  boxClassName,
   ...props
 }: {
   id: string;
@@ -637,9 +659,11 @@ function Field({
   value: string;
   onChange: (value: string) => void;
   className?: string;
+  /** The columns the field takes. */
+  boxClassName?: string;
 } & Omit<React.ComponentProps<"input">, "id" | "value" | "onChange">) {
   return (
-    <div className="flex flex-col gap-2">
+    <div className={cn("flex flex-col gap-2", boxClassName)}>
       <Label htmlFor={id}>{label}</Label>
       <Input
         id={id}
@@ -753,13 +777,13 @@ function FreightRow({
         onChange={onSelect}
       />
 
-      {/* The design's own radio: a hairline ring that fills with ink. Round is
+      {/* The design's own radio: a thin ring that fills with ink. Round is
           the one exception to the square corners — a radio that is not a
           circle stops reading as a radio. */}
       <span
         aria-hidden
         className={cn(
-          "size-4 rounded-full border border-hairline",
+          "size-4 rounded-full border border-muted",
           "peer-checked:border-ink peer-checked:bg-ink",
           "peer-focus-visible:outline-1 peer-focus-visible:outline-ink peer-focus-visible:outline-offset-2",
         )}
@@ -778,8 +802,8 @@ function FreightRow({
 /** Linha de revisão do item: nome, tamanho, quantidade e subtotal da linha. */
 function CompactRow({ item }: { item: CartItem }) {
   return (
-    <div className="flex justify-between border-b border-hairline py-3">
-      <span className="text-small">
+    <div className="flex items-baseline justify-between gap-4 border-b border-hairline py-3">
+      <span className="text-small min-w-0 wrap-break-word">
         {item.product.name} · Tamanho {item.variant.label} · {item.quantity} un
       </span>
       <span className="font-mono text-[14px] leading-[1.5] font-medium tabular-nums">
@@ -966,13 +990,9 @@ function OrderSummary({
   return (
     <aside className="flex min-w-0 flex-col border border-hairline bg-paper lg:sticky lg:top-24">
       {conflict ? (
-        <div className="flex flex-col gap-2 border-b border-clay p-6">
-          <p className="type-meta text-clay">Sacola atualizada</p>
-          <p className="text-small">
-            {sentenceFor(removed)} Removemos da sacola — o total foi
-            atualizado.
-          </p>
-        </div>
+        <ConflictNotice>
+          {sentenceFor(removed)} Removemos da sacola — o total foi atualizado.
+        </ConflictNotice>
       ) : null}
 
       <div className="flex flex-col gap-4 p-6">
@@ -1064,6 +1084,26 @@ function OrderSummary({
         ) : null}
       </div>
     </aside>
+  );
+}
+
+/** On a phone it is below the button that was pressed, so it comes into view. */
+function ConflictNotice({ children }: { children: React.ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    box.current?.scrollIntoView?.({ block: "nearest" });
+  }, []);
+
+  return (
+    <div
+      ref={box}
+      role="alert"
+      className="flex scroll-my-6 flex-col gap-2 border-b border-clay p-6"
+    >
+      <p className="type-meta text-clay">Sacola atualizada</p>
+      <p className="text-small">{children}</p>
+    </div>
   );
 }
 

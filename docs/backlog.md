@@ -507,15 +507,10 @@ que a largura do menu aberto. O rótulo cortado foi corrigido na FE-5.
 
 ## Documentação
 
-### D-3 · `frontend` · Dois trechos do README que venceram
+### D-3 · ✅ feito · `frontend` · Dois trechos do README que venceram
 
-Podem entrar de carona em qualquer PR:
-
-- O aviso de que o `scripts/seed-catalog.mjs` vai quebrar com o PR de variantes.
-  Ele **já foi atualizado**: manda `variants` e existe `scripts/size-grids.mjs`.
-- A divergência dizendo que as doze peças só têm a variante `Único`. O catálogo
-  publicado tem grades reais — `P/M/G/GG`, `38/40/42/44`, `39–42/43–46`. Só o
-  boné é `Único`, o que está correto para um boné.
+O README não traz mais nem o aviso sobre o `scripts/seed-catalog.mjs` nem a
+divergência sobre a variante `Único`.
 
 ---
 

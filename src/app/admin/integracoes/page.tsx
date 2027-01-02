@@ -7,9 +7,7 @@ import type { components } from "@/lib/api/schema";
 
 import { IntegrationsView } from "./integrations-view";
 
-export const metadata: Metadata = {
-  title: "Integrações · AVESSO Back office",
-};
+export const metadata: Metadata = { title: "Integrações" };
 
 type IntegrationItem = components["schemas"]["IntegrationItemResponse"];
 

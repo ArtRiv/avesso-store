@@ -1,8 +1,12 @@
+import type { Metadata } from "next";
+
 import { Crumb } from "@/components/admin/page-parts";
 import { requireAdminApi } from "@/lib/admin/session";
 import { unwrap } from "@/lib/api/client";
 
 import { NewProductForm } from "./new-product-form";
+
+export const metadata: Metadata = { title: "Novo produto" };
 
 /**
  * Creating a product.

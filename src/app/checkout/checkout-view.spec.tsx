@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { CheckoutView } from "./checkout-view";
 import type { components } from "@/lib/api/schema";
@@ -276,6 +276,15 @@ describe("CheckoutView", () => {
     await waitFor(() => {
       expect(window.location.href).toBe("https://checkout.stripe.com/pay/cs_test_123");
     });
+
+    // Back from there, the browser may show this page as it was left.
+    act(() => {
+      window.dispatchEvent(
+        Object.assign(new Event("pageshow"), { persisted: true }),
+      );
+    });
+    expect(screen.queryByRole("button", { name: "Finalizando" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Ver meus pedidos" })).toBeInTheDocument();
   });
 
   it("handles 409 conflict when item is out of stock", async () => {

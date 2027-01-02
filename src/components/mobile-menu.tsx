@@ -5,7 +5,7 @@ import { Dialog } from "radix-ui";
 import { Suspense, use, useState } from "react";
 
 import { StoreLogo } from "@/components/store-logo";
-import { textLinkClass } from "@/components/text-link";
+import { headerLinkClass, textLinkClass } from "@/components/text-link";
 import { cn } from "@/lib/utils";
 
 type Categories = Promise<{ id: string; name: string; slug: string }[]>;
@@ -22,28 +22,29 @@ export function MobileMenu({ categories }: { categories: Categories }) {
 
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
-      <Dialog.Trigger className={cn(textLinkClass, "type-meta md:hidden")}>
+      <Dialog.Trigger className={cn(headerLinkClass, "lg:hidden")}>
         Menu
       </Dialog.Trigger>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-ink/10 backdrop-blur-sm" />
-        <Dialog.Content className="fixed inset-y-0 right-0 z-50 flex w-full max-w-[280px] flex-col border-l border-hairline bg-paper p-8 outline-none">
-          <div className="mb-16 flex items-center justify-between">
-            <span className="type-meta text-muted">Menu</span>
-            <Dialog.Close className={cn(textLinkClass, "type-meta")}>
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-ink/25" />
+        <Dialog.Content className="fixed inset-y-0 right-0 z-50 flex w-full max-w-[280px] flex-col overflow-y-auto border-l border-ink bg-paper px-8 pt-[18px] pb-8 outline-none"
+          aria-describedby={undefined}>
+          <div className="mb-8 flex items-center justify-between">
+            <Dialog.Title className="type-meta text-muted">Menu</Dialog.Title>
+            <Dialog.Close className={cn(headerLinkClass, "-mr-1.5")}>
               Fechar
             </Dialog.Close>
           </div>
 
-          <nav className="flex flex-col gap-6">
+          <nav aria-label="Categorias" className="flex flex-col">
             <Link
               href="/catalogo"
-              className={cn(textLinkClass, "text-h3")}
+              className={cn(textLinkClass, "text-h3 py-3")}
               onClick={() => setOpen(false)}
             >
               Todas as peças
             </Link>
-            <div className="h-px w-full bg-hairline" />
+            <div className="my-3 h-px w-full bg-hairline" />
             <Suspense>
               <CategoryLinks
                 categories={categories}
@@ -74,7 +75,7 @@ function CategoryLinks({
     <Link
       key={category.id}
       href={`/catalogo?categoria=${category.slug}`}
-      className={cn(textLinkClass, "text-h3")}
+      className={cn(textLinkClass, "text-h3 py-3")}
       onClick={onNavigate}
     >
       {category.name}

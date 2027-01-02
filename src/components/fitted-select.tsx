@@ -41,7 +41,7 @@ export function FittedSelect({
         className={cn(
           className,
           // The caller draws the chevron, so the browser's arrow goes away.
-          "col-start-1 row-start-1 w-full cursor-pointer appearance-none bg-transparent pr-6 outline-none",
+          "col-start-1 row-start-1 h-9 w-full cursor-pointer appearance-none bg-transparent pr-6 outline-none",
         )}
         {...props}
       >

@@ -444,3 +444,59 @@ test("a busca do catálogo para em 200 caracteres", async ({ page }) => {
   await expect(field).toHaveAttribute("maxlength", "200");
   await expect(field).toHaveValue("a".repeat(200));
 });
+
+test("um endereço que não existe tem uma página da loja", async ({ page }) => {
+  for (const path of ["/nada", "/produto/nao-existe"]) {
+    const response = await page.goto(path);
+
+    expect(response?.status(), path).toBe(404);
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Página não encontrada" }),
+    ).toBeVisible();
+  }
+
+  await page.getByRole("main").getByRole("link", { name: "Ver o catálogo" }).click();
+  await page.waitForURL(/\/catalogo/);
+});
+
+test("o título da aba diz a tela e leva o nome da loja uma vez", async ({
+  page,
+}) => {
+  for (const [path, title] of [
+    ["/catalogo", "Catálogo · AVESSO"],
+    ["/catalogo?categoria=camisetas", "Camisetas · AVESSO"],
+    ["/produto/camiseta-basica", "Camiseta Básica · AVESSO"],
+    ["/entrar", "Entrar · AVESSO"],
+    ["/nada", "Página não encontrada · AVESSO"],
+  ]) {
+    await page.goto(path);
+    await expect(page, path).toHaveTitle(title);
+  }
+
+  await signIn(page, "dona@avesso.test", "/admin/pedidos");
+  await expect(page).toHaveTitle("Pedidos · Back office · AVESSO");
+});
+
+test("no celular, os filtros ficam atrás de um botão que diz o que está escolhido", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/catalogo");
+
+  const button = page.getByRole("button", { name: "Filtrar" });
+  const camisetas = page
+    .getByRole("main")
+    .getByRole("link", { name: "Camisetas" });
+
+  await expect(button).toHaveText("FiltrarTodas as peças");
+  await expect(camisetas).toBeHidden();
+
+  await button.click();
+  await expect(button).toHaveAttribute("aria-expanded", "true");
+  await camisetas.click();
+
+  await page.waitForURL(/categoria=camisetas/);
+  await expect(button).toHaveText("FiltrarCamisetas");
+  await expect(button).toBeFocused();
+  await expect(camisetas).toBeHidden();
+});

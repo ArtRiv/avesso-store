@@ -55,7 +55,7 @@ export function CatalogControls({ filters }: { filters: CatalogFilters }) {
     <div className="flex flex-col gap-4 md:flex-row md:items-center md:gap-6">
       <form
         role="search"
-        className="flex h-12 items-center gap-3 rounded-[2px] border border-hairline bg-paper px-4 focus-within:border-ink md:w-[280px]"
+        className="flex h-12 items-center gap-3 rounded-[2px] border border-hairline bg-paper px-4 focus-within:border-ink focus-within:outline-1 focus-within:-outline-offset-2 md:w-[280px]"
         onSubmit={(event) => {
           event.preventDefault();
           searchNow();
@@ -73,7 +73,7 @@ export function CatalogControls({ filters }: { filters: CatalogFilters }) {
         />
       </form>
 
-      <div className="type-meta relative flex h-12 items-center gap-4 rounded-[2px] border border-hairline bg-paper px-4 focus-within:border-ink">
+      <div className="type-meta relative flex h-12 items-center gap-4 rounded-[2px] border border-hairline bg-paper px-4 focus-within:border-ink focus-within:outline-1 focus-within:-outline-offset-2">
         <label htmlFor="catalog-sort" className="text-muted">
           Ordenar
         </label>

@@ -31,7 +31,12 @@ export function BagMain({
   }, [emptied]);
 
   return (
-    <main ref={main} className="flex flex-1 flex-col">
+    <main
+      id="conteudo"
+      tabIndex={-1}
+      ref={main}
+      className="flex flex-1 flex-col"
+    >
       {children}
       <p role="status" className="sr-only">
         {emptied ? "Sua sacola está vazia." : ""}

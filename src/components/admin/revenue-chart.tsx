@@ -1,3 +1,4 @@
+import { ScrollFrame } from "@/components/admin/page-parts";
 import type { components } from "@/lib/api/schema";
 import { bucketLabel, type Granularity } from "@/lib/admin/reports";
 import { formatBRL } from "@/lib/format";
@@ -18,6 +19,9 @@ const H = 220;
 const PAD = 6;
 const BASE = H - PAD;
 const TOP = PAD + 6;
+
+/** What one bucket's value needs under it, in px. More of them scroll. */
+const BUCKET_MIN = 92;
 
 /** The square that marks a measured zero. 8×8, on the baseline. */
 const ZERO_MARK = 8;
@@ -52,7 +56,7 @@ export function RevenueChart({
     .join(" ");
 
   return (
-    <div className="flex items-stretch gap-5">
+    <div className="flex items-stretch gap-3 md:gap-5">
       {/* The axis. Three gradations: the largest bucket, half of it, and zero.
           The top is a bucket's own value, so the axis never states a rounded
           ceiling the API never sent; the midpoint is a gradation of the scale
@@ -69,75 +73,80 @@ export function RevenueChart({
         </span>
       </div>
 
-      <div className="flex flex-grow flex-col gap-2.5">
-        <svg
-          width="100%"
-          height={H}
-          viewBox={`0 0 ${String(W)} ${String(H)}`}
-          preserveAspectRatio="none"
-          className="block overflow-visible"
-          role="img"
-          aria-label={`Receita paga por período, em ${String(buckets.length)} ${buckets.length === 1 ? "período" : "períodos"}, no fuso ${timeZone}. Cada valor está escrito abaixo do gráfico.`}
-        >
-          <line
-            x1={0}
-            y1={BASE}
-            x2={W}
-            y2={BASE}
-            className="stroke-admin-hairline"
-            strokeWidth={1}
-          />
-          <path
-            d={path}
-            fill="none"
-            strokeWidth={2}
-            strokeLinejoin="miter"
-            vectorEffect="non-scaling-stroke"
-            className="stroke-ink"
-          />
-          {buckets.map((bucket, index) =>
-            bucket.revenueCents === 0 ? (
-              <rect
-                key={bucket.periodStart}
-                x={index * step + step / 2 - ZERO_MARK / 2}
-                y={BASE - ZERO_MARK / 2}
-                width={ZERO_MARK}
-                height={ZERO_MARK}
-                className="fill-ink"
-              />
-            ) : null,
-          )}
-        </svg>
-
-        {/* Every bucket's value, under its own band. This is what the chart
-            would otherwise gate behind a pointer: the numbers are text, they
-            are all here, and a zero is set in ink rather than muted because a
-            week that measured nothing is the one worth reading twice. */}
+      <ScrollFrame label="Receita por período" className="min-w-0 flex-grow">
         <div
-          className="grid"
-          style={{
-            gridTemplateColumns: `repeat(${String(buckets.length)}, minmax(0, 1fr))`,
-          }}
+          className="flex flex-col gap-2.5"
+          style={{ minWidth: buckets.length * BUCKET_MIN }}
         >
-          {buckets.map((bucket) => (
-            <div
-              key={bucket.periodStart}
-              className="flex flex-col items-center gap-1"
-            >
-              <span className="font-mono text-[11px] font-medium tracking-[0.06em] uppercase">
-                {bucketLabel(bucket.periodStart, granularity)}
-              </span>
-              <span
-                className={`font-mono text-[11px] tabular-nums ${
-                  bucket.revenueCents === 0 ? "text-ink" : "text-muted"
-                }`}
+          <svg
+            width="100%"
+            height={H}
+            viewBox={`0 0 ${String(W)} ${String(H)}`}
+            preserveAspectRatio="none"
+            className="block overflow-visible"
+            role="img"
+            aria-label={`Receita paga por período, em ${String(buckets.length)} ${buckets.length === 1 ? "período" : "períodos"}, no fuso ${timeZone}. Cada valor está escrito abaixo do gráfico.`}
+          >
+            <line
+              x1={0}
+              y1={BASE}
+              x2={W}
+              y2={BASE}
+              className="stroke-admin-hairline"
+              strokeWidth={1}
+            />
+            <path
+              d={path}
+              fill="none"
+              strokeWidth={2}
+              strokeLinejoin="miter"
+              vectorEffect="non-scaling-stroke"
+              className="stroke-ink"
+            />
+            {buckets.map((bucket, index) =>
+              bucket.revenueCents === 0 ? (
+                <rect
+                  key={bucket.periodStart}
+                  x={index * step + step / 2 - ZERO_MARK / 2}
+                  y={BASE - ZERO_MARK / 2}
+                  width={ZERO_MARK}
+                  height={ZERO_MARK}
+                  className="fill-ink"
+                />
+              ) : null,
+            )}
+          </svg>
+
+          {/* Every bucket's value, under its own band. This is what the chart
+              would otherwise gate behind a pointer: the numbers are text, they
+              are all here, and a zero is set in ink rather than muted because a
+              week that measured nothing is the one worth reading twice. */}
+          <div
+            className="grid"
+            style={{
+              gridTemplateColumns: `repeat(${String(buckets.length)}, minmax(0, 1fr))`,
+            }}
+          >
+            {buckets.map((bucket) => (
+              <div
+                key={bucket.periodStart}
+                className="flex flex-col items-center gap-1"
               >
-                {formatBRL(bucket.revenueCents)}
-              </span>
-            </div>
-          ))}
+                <span className="font-mono text-[11px] font-medium tracking-[0.06em] uppercase">
+                  {bucketLabel(bucket.periodStart, granularity)}
+                </span>
+                <span
+                  className={`font-mono text-[11px] tabular-nums ${
+                    bucket.revenueCents === 0 ? "text-ink" : "text-muted"
+                  }`}
+                >
+                  {formatBRL(bucket.revenueCents)}
+                </span>
+              </div>
+            ))}
+          </div>
         </div>
-      </div>
+      </ScrollFrame>
     </div>
   );
 }

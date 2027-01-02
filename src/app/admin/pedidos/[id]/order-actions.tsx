@@ -149,8 +149,8 @@ export function OrderActions({ order }: { order: Order }) {
   const canGenerateLabel = order.status === "PAID";
 
   return (
-    <div className="flex flex-col items-end gap-3">
-      <div className="flex gap-2.5">
+    <div className="flex max-w-full flex-col gap-3 md:items-end">
+      <div className="flex flex-wrap gap-2.5">
         {canGenerateLabel ? (
           <Button
             size="admin"
@@ -196,12 +196,12 @@ export function OrderActions({ order }: { order: Order }) {
       </div>
 
       {generatingLabel ? (
-        <div className="flex w-[460px] flex-col gap-4 border border-admin-hairline bg-paper p-5 shadow-sm">
+        <div className="flex w-[460px] max-w-full flex-col gap-4 border border-admin-hairline bg-paper p-5">
           <div className="flex items-center justify-between border-b border-admin-hairline pb-2.5">
             <div>
-              <h4 className="text-[14px] font-medium leading-none">
+              <h2 className="text-[14px] font-medium leading-none">
                 Expedir com Melhor Envio
-              </h4>
+              </h2>
               <p className="mt-1 text-[12px] text-muted">
                 Compra a etiqueta de postagem com um clique e atualiza o rastreio.
               </p>
@@ -225,7 +225,7 @@ export function OrderActions({ order }: { order: Order }) {
                     className={`flex cursor-pointer items-center justify-between border p-3 transition-colors ${
                       selectedService === q.code
                         ? "border-moss bg-paper"
-                        : "border-admin-hairline hover:bg-neutral-50"
+                        : "border-admin-hairline hover:border-admin-dim"
                     }`}
                   >
                     <div className="flex items-center gap-3">
@@ -262,7 +262,7 @@ export function OrderActions({ order }: { order: Order }) {
             </p>
           )}
 
-          <div className="flex justify-end gap-2.5 border-t border-admin-hairline pt-3">
+          <div className="flex flex-wrap justify-end gap-2.5 border-t border-admin-hairline pt-3">
             <Button
               type="button"
               variant="secondary"
@@ -287,7 +287,7 @@ export function OrderActions({ order }: { order: Order }) {
 
       {shipping ? (
         <form
-          className="flex w-[420px] flex-col gap-3 border border-admin-hairline bg-paper p-5"
+          className="flex w-[420px] max-w-full flex-col gap-3 border border-admin-hairline bg-paper p-5"
           onSubmit={(event) => {
             event.preventDefault();
             const data = new FormData(event.currentTarget);
@@ -324,7 +324,7 @@ export function OrderActions({ order }: { order: Order }) {
               placeholder="https://…"
             />
           </div>
-          <div className="flex justify-end gap-2.5">
+          <div className="flex flex-wrap justify-end gap-2.5">
             <Button
               type="button"
               variant="secondary"
@@ -345,7 +345,7 @@ export function OrderActions({ order }: { order: Order }) {
       {error ? (
         <p
           role="alert"
-          className="w-[420px] border-l-2 border-clay py-2 pl-3 text-right text-[13px] text-clay"
+          className="w-[420px] max-w-full border-l-2 border-clay py-2 pl-3 text-[13px] text-clay"
         >
           {error}
         </p>

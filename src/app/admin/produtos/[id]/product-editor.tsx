@@ -164,11 +164,12 @@ export function ProductEditor({
         </p>
       ) : null}
 
-      <div className="grid grid-cols-3 items-start gap-6">
-        <div className="col-span-2 flex flex-col gap-6">
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-3">
+        <div className="flex min-w-0 flex-col gap-6 xl:col-span-2">
           <Card title="Dados">
-            <Field label="Nome">
+            <Field id="name" label="Nome">
               <Input
+                id="name"
                 inputSize="admin"
                 value={form.name}
                 onChange={(event) => {
@@ -177,9 +178,10 @@ export function ProductEditor({
               />
             </Field>
 
-            <div className="grid grid-cols-2 gap-4">
-              <Field label="Slug">
+            <div className="grid gap-4 md:grid-cols-2">
+              <Field id="slug" label="Slug">
                 <Input
+                  id="slug"
                   inputSize="admin"
                   className="font-mono text-[14px]"
                   value={form.slug}
@@ -188,8 +190,9 @@ export function ProductEditor({
                   }}
                 />
               </Field>
-              <Field label="Status">
+              <Field id="status" label="Status">
                 <StatusSelect
+                  id="status"
                   value={form.status}
                   onChange={(status) => {
                     setForm({ ...form, status });
@@ -199,8 +202,9 @@ export function ProductEditor({
             </div>
 
             <div className="grid grid-cols-2 gap-4">
-              <Field label="Preço">
+              <Field id="price" label="Preço">
                 <Input
+                  id="price"
                   inputSize="admin"
                   inputMode="decimal"
                   className="font-mono tabular-nums"
@@ -211,10 +215,12 @@ export function ProductEditor({
                 />
               </Field>
               <Field
+                id="weight"
                 label="Peso (g)"
                 hint="Vazio faz o frete cair num padrão que a loja paga quando o chute é baixo."
               >
                 <Input
+                  id="weight"
                   inputSize="admin"
                   inputMode="numeric"
                   className="font-mono tabular-nums"
@@ -226,14 +232,15 @@ export function ProductEditor({
               </Field>
             </div>
 
-            <Field label="Descrição">
+            <Field id="description" label="Descrição">
               <textarea
+                id="description"
                 rows={4}
                 value={form.description}
                 onChange={(event) => {
                   setForm({ ...form, description: event.target.value });
                 }}
-                className="min-h-24 w-full rounded-[2px] border border-hairline bg-paper p-3.5 text-[15px] leading-relaxed outline-none focus-visible:border-ink"
+                className="min-h-24 w-full rounded-[2px] border border-hairline bg-paper p-3.5 text-[15px] leading-relaxed focus-visible:border-ink focus-visible:-outline-offset-2"
               />
             </Field>
           </Card>
@@ -249,7 +256,7 @@ export function ProductEditor({
           />
         </div>
 
-        <div className="flex flex-col gap-6">
+        <div className="flex min-w-0 flex-col gap-6">
           <Card title="Imagens">
             <ImageUrls
               urls={form.imageUrls}
@@ -306,17 +313,20 @@ export function ProductEditor({
 }
 
 function Field({
+  id,
   label,
   hint,
   children,
 }: {
+  /** The id of the control inside. */
+  id: string;
   label: string;
   hint?: string;
   children: React.ReactNode;
 }) {
   return (
     <div className="flex flex-col gap-2">
-      <Label>{label}</Label>
+      <Label htmlFor={id}>{label}</Label>
       {children}
       {hint ? <p className="text-[12px] text-admin-dim">{hint}</p> : null}
     </div>
@@ -328,20 +338,23 @@ function Field({
  * reached through this field — and the select says so by being the only way.
  */
 function StatusSelect({
+  id,
   value,
   onChange,
 }: {
+  id: string;
   value: ProductStatus;
   onChange: (value: ProductStatus) => void;
 }) {
   return (
     <div className="relative flex items-center">
       <select
+        id={id}
         value={value}
         onChange={(event) => {
           onChange(event.target.value as ProductStatus);
         }}
-        className="h-11 w-full cursor-pointer appearance-none rounded-[2px] border border-hairline bg-paper pl-3.5 pr-10 text-[15px] outline-none focus-visible:border-ink"
+        className="h-11 w-full cursor-pointer appearance-none rounded-[2px] border border-hairline bg-paper pl-3.5 pr-10 text-[15px] focus-visible:border-ink focus-visible:-outline-offset-2"
       >
         {(["DRAFT", "ACTIVE", "ARCHIVED"] as const).map((status) => (
           <option key={status} value={status}>

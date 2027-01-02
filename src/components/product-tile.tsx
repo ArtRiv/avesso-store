@@ -7,8 +7,8 @@ import { ScarcityBadge } from "@/components/badge";
 
 /**
  * The catalogue tile (docs/design-system.md §2). A sold-out piece stays in the
- * grid, dimmed and desaturated with its price in muted — the design keeps it
- * visible rather than filtering it away.
+ * grid, its image dimmed and its text in muted — the design keeps it visible
+ * rather than filtering it away.
  */
 export function ProductTile({
   slug,
@@ -35,9 +35,8 @@ export function ProductTile({
     <Link
       href={`/produto/${slug}`}
       className={cn(
-        "group flex flex-col gap-3 outline-none",
-        "focus-visible:outline-1 focus-visible:outline-ink focus-visible:outline-offset-4",
-        soldOut && "opacity-45 grayscale",
+        "group flex flex-col gap-3",
+        "focus-visible:outline-offset-4",
       )}
     >
       <ProductImage
@@ -45,8 +44,13 @@ export function ProductTile({
         name={name}
         imageUrls={imageUrls}
         sizes={sizes}
+        className={soldOut ? "opacity-45 grayscale" : undefined}
       />
-      <span className="text-body group-hover:text-rust">{name}</span>
+      <span
+        className={cn("text-body group-hover:text-rust", soldOut && "text-muted")}
+      >
+        {name}
+      </span>
       <span className="flex flex-wrap items-center gap-3">
         <span className={cn("type-price", soldOut && "text-muted")}>
           {formatBRL(priceCents)}

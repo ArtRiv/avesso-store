@@ -5,7 +5,7 @@ import { AccountMenu } from "@/components/account-menu";
 import { AccountIcon, BagIcon, SearchIcon } from "@/components/icons";
 import { MobileMenu } from "@/components/mobile-menu";
 import { StoreLogo } from "@/components/store-logo";
-import { textLinkClass } from "@/components/text-link";
+import { headerLinkClass, textLinkClass } from "@/components/text-link";
 import { listNavigation } from "@/lib/catalog";
 import { peekCart } from "@/lib/cart";
 import { hasSession, sessionProfile } from "@/lib/auth/session";
@@ -35,25 +35,25 @@ export async function SiteHeader() {
       <div className="flex items-center gap-12">
         <Link
           href="/"
-          className={cn(textLinkClass, "flex items-center")}
+          className={cn(textLinkClass, "flex h-11 items-center")}
         >
           <StoreLogo />
         </Link>
 
-        <nav className="hidden gap-8 lg:flex">
+        <nav aria-label="Categorias" className="hidden gap-6 lg:flex">
           <Suspense>
             <CategoryLinks />
           </Suspense>
         </nav>
       </div>
 
-      <div className="flex items-center gap-4 md:gap-6">
+      <div className="-mr-1.5 flex items-center md:gap-3">
         <Link
           href="/catalogo"
-          className={cn(textLinkClass, "type-meta flex items-center gap-2")}
+          className={headerLinkClass}
         >
           <SearchIcon />
-          <span className="hidden md:inline">Buscar</span>
+          <span className="sr-only md:not-sr-only">Buscar</span>
         </Link>
 
         {/* A menu with a session, a link without one. `hasSession()` rather
@@ -69,20 +69,20 @@ export async function SiteHeader() {
         ) : (
           <Link
             href="/entrar"
-            className={cn(textLinkClass, "type-meta flex items-center gap-2")}
+            className={headerLinkClass}
           >
             <AccountIcon />
-            <span className="hidden md:inline">Conta</span>
+            <span className="sr-only md:not-sr-only">Conta</span>
           </Link>
         )}
 
         <Link
           href="/sacola"
-          className={cn(textLinkClass, "type-meta flex items-center gap-2")}
+          className={headerLinkClass}
         >
           <BagIcon />
           <span>
-            <span className="hidden md:inline">Sacola</span>
+            <span className="sr-only md:not-sr-only">Sacola</span>
             {/* No count for a visitor: there is no guest cart, and zero would
                 claim one. */}
             {signedIn ? (
@@ -109,7 +109,7 @@ async function CategoryLinks() {
     <Link
       key={category.id}
       href={`/catalogo?categoria=${category.slug}`}
-      className={cn(textLinkClass, "type-meta")}
+      className={cn(textLinkClass, "type-meta py-2")}
     >
       {category.name}
     </Link>

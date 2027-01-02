@@ -36,10 +36,6 @@ function productsHref(filters: Filters): string {
  * Search, status and ordering — all three writing to the query string, so the
  * listing itself stays a server component and a filtered view is a URL an
  * operator can keep.
- *
- * The status filter is the one the API gates: it REQUIRES `products.read` and
- * answers 403 without it. The canvas notes that on the screen, and the note
- * stays — it explains why this control exists here and nowhere in the store.
  */
 export function ProductFilters({
   search,
@@ -91,7 +87,7 @@ export function ProductFilters({
           event.preventDefault();
           searchNow();
         }}
-        className="flex h-10 w-64 items-center gap-2.5 border border-admin-hairline bg-paper px-3.5 focus-within:border-ink"
+        className="flex h-11 w-full items-center gap-2.5 border border-admin-hairline bg-paper px-3.5 focus-within:border-ink focus-within:outline-1 focus-within:-outline-offset-2 md:h-10 md:w-64"
       >
         <SearchIcon className="size-4 shrink-0 text-admin-dim" />
         <input
@@ -101,7 +97,7 @@ export function ProductFilters({
           onChange={(event) => setValue(event.target.value)}
           placeholder="Buscar por nome"
           aria-label="Buscar por nome"
-          className="w-full bg-transparent text-[14px] outline-none placeholder:text-admin-dim"
+          className="h-full w-full bg-transparent text-[14px] outline-none placeholder:text-admin-dim"
         />
       </form>
 
@@ -123,10 +119,6 @@ export function ProductFilters({
         options={sorts}
         onChange={(sort) => change({ sort })}
       />
-
-      <span className="ml-auto type-meta text-admin-dim">
-        Filtrar por status exige products.read
-      </span>
     </div>
   );
 }
@@ -160,7 +152,7 @@ function Select({
 
   return (
     <label
-      className={`relative flex h-10 items-center gap-2.5 border bg-paper px-3.5 focus-within:border-ink ${
+      className={`relative flex h-10 items-center gap-2.5 border bg-paper px-3.5 focus-within:border-ink focus-within:outline-1 focus-within:-outline-offset-2 ${
         active ? "border-ink" : "border-admin-hairline"
       }`}
     >

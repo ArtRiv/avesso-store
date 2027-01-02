@@ -31,8 +31,10 @@ export function ToneBlock({
     >
       {label ? (
         <span
+          // A caption for the eye: the name is written beside the block.
+          aria-hidden="true"
           className={cn(
-            "absolute bottom-3 left-3 font-mono text-[11px] leading-[1.2] tracking-[0.06em] uppercase",
+            "absolute right-3 bottom-3 left-3 font-mono text-[11px] leading-[1.2] tracking-[0.06em] uppercase",
             toneLabelClass(tone),
           )}
         >

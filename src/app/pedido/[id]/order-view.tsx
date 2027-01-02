@@ -13,6 +13,8 @@ import {
 import { Badge } from "@/components/badge";
 import { PaymentChoice, usePaymentChoice } from "@/components/payment-choice";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { WaitBar } from "@/components/wait-bar";
 import {
   ORDER_STATUS_CLASS,
@@ -27,6 +29,7 @@ import {
   formatOrderRef,
 } from "@/lib/format";
 import type { PaymentMethods } from "@/lib/payment";
+import { usePageRestored } from "@/lib/use-page-restored";
 
 type Order = components["schemas"]["OrderResponse"];
 type PaidOrder = components["schemas"]["OrderWithPaymentResponse"];
@@ -46,6 +49,16 @@ const MAX_INTERVAL_MS = 8000;
 const GIVE_UP_AFTER_MS = 60_000;
 /** A PIX is paid while this page is open, in another app: that takes longer. */
 const GIVE_UP_ON_PIX_AFTER_MS = 10 * 60_000;
+
+/** What the page is about, which changes with the order. */
+const HEADING: Readonly<Record<Order["status"], string>> = {
+  CREATED: "Recebemos seu pedido",
+  PAID: "Recebemos seu pedido",
+  SHIPPED: "Seu pedido está a caminho",
+  DELIVERED: "Pedido entregue",
+  CANCELLED: "Pedido cancelado",
+  REFUNDED: "Pedido reembolsado",
+};
 
 /** The statuses that mean the webhook has been and gone. */
 function isSettled(status: Order["status"]): boolean {
@@ -89,6 +102,20 @@ export function OrderView({
   const [payError, setPayError] = useState<string | null>(null);
   const payment = usePaymentChoice(paymentMethods, initialOrder.paymentMethod);
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const [backFromGateway, setBackFromGateway] = useState(false);
+
+  // The page comes back as it was left, and the order may not be.
+  usePageRestored(() => {
+    // Still on: the page was left for the payment page, or mid-request.
+    if (paying) {
+      setBackFromGateway(true);
+      setPaying(false);
+    }
+
+    setRound((current) => current + 1);
+    void readOrder();
+  });
+
   const holdRef = useRef<HTMLParagraphElement>(null);
 
   const isPix = order.paymentMethod === "PIX";
@@ -153,6 +180,7 @@ export function OrderView({
   }, [order.id, order.status, hasPix, round, gaveUp]);
 
   const [checking, setChecking] = useState(false);
+  const [checked, setChecked] = useState(false);
 
   const paid = order.status === "PAID";
 
@@ -178,21 +206,27 @@ export function OrderView({
     (order.paymentUrl === null || cancelledAtProvider || gaveUp);
   const waitingCard =
     order.status === "CREATED" && !needsPayment && !hasPix && !hold;
-  /** Here only because the wait is over, so the money may be on its way. */
-  const maybePaid = order.paymentUrl !== null && !cancelledAtProvider;
+  /** The money may be on its way: nothing says the payment was given up. */
+  const maybePaid =
+    backFromGateway || (order.paymentUrl !== null && !cancelledAtProvider);
   const arrival = estimatedDelivery(order.paidAt, order.shippingEtaDays);
 
-  async function checkStatus() {
-    setChecking(true);
+  async function readOrder() {
     try {
       const response = await apiFetch(`/api/orders/${order.id}`);
       if (response.ok) {
-        const next = (await response.json()) as Order;
-        setOrder(next);
+        setOrder((await response.json()) as Order);
       }
-    } finally {
-      setChecking(false);
+    } catch {
+      // The page keeps what it has.
     }
+  }
+
+  async function checkStatus() {
+    setChecking(true);
+    await readOrder();
+    setChecking(false);
+    setChecked(true);
   }
 
   async function pay() {
@@ -277,19 +311,20 @@ export function OrderView({
   }
 
   return (
-    <section className="mx-auto flex w-full max-w-[560px] flex-col items-center gap-8 px-6 py-16 text-center">
+    <section className="mx-auto flex w-full max-w-[560px] flex-col items-center gap-8 px-6 py-12 text-center md:py-16">
       <p className="type-meta text-muted">
         Pedido #{formatOrderRef(order.id)}
       </p>
 
-      <h1 ref={headingRef} tabIndex={-1} className="text-h1 outline-none">
-        Recebemos seu pedido
+      <h1 ref={headingRef} tabIndex={-1} className="text-h2 text-balance outline-none md:text-h1">
+        {HEADING[order.status]}
       </h1>
 
       {hasPix && order.status === "CREATED" ? (
         <PixPaymentBlock
           order={order}
           checking={checking}
+          checked={checked}
           onCheckStatus={() => void checkStatus()}
         />
       ) : null}
@@ -349,7 +384,6 @@ export function OrderView({
       ) : null}
 
       {paid ? (
-
         <div className="flex w-full max-w-[420px] flex-col items-center gap-4">
           <Badge tone="moss">Pago</Badge>
           {arrival ? (
@@ -362,12 +396,54 @@ export function OrderView({
         </div>
       ) : null}
 
+      {order.status === "SHIPPED" ? (
+        <Shipment order={order} arrival={arrival} />
+      ) : null}
+
       <OrderSummary order={order} />
 
       <Button asChild variant="secondary">
         <Link href="/minha-conta/pedidos">Ver meus pedidos</Link>
       </Button>
     </section>
+  );
+}
+
+/** Where the parcel is. A local hand-off is a real shipment with no code. */
+function Shipment({
+  order: { trackingCode, trackingUrl },
+  arrival,
+}: {
+  order: Order;
+  arrival: string | null;
+}) {
+  return (
+    <div className="flex w-full max-w-[420px] flex-col items-center gap-4">
+      {arrival ? (
+        <p className="text-body">Entrega estimada para {arrival}</p>
+      ) : null}
+
+      {trackingCode ? (
+        <p className="flex flex-col gap-1">
+          <span className="type-meta text-muted">Código de rastreio</span>
+          <span className="font-mono text-[16px] font-medium wrap-anywhere select-all">
+            {trackingCode}
+          </span>
+        </p>
+      ) : (
+        <p className="text-small text-muted">
+          Esta entrega não tem código de rastreio.
+        </p>
+      )}
+
+      {trackingUrl && /^https?:\/\//i.test(trackingUrl) ? (
+        <Button asChild>
+          <a href={trackingUrl} rel="noreferrer">
+            Acompanhar a entrega
+          </a>
+        </Button>
+      ) : null}
+    </div>
   );
 }
 
@@ -470,9 +546,9 @@ function Row({
   children: React.ReactNode;
 }) {
   return (
-    <div className="text-small flex items-center justify-between">
+    <div className="text-small flex items-center justify-between gap-4">
       <dt className="text-muted">{label}</dt>
-      <dd>{children}</dd>
+      <dd className="shrink-0">{children}</dd>
     </div>
   );
 }
@@ -480,10 +556,13 @@ function Row({
 function PixPaymentBlock({
   order,
   checking,
+  checked,
   onCheckStatus,
 }: {
   order: Order;
   checking: boolean;
+  /** Whether the customer asked, and the payment had not arrived. */
+  checked: boolean;
   onCheckStatus: () => void;
 }) {
   const [copied, setCopied] = useState(false);
@@ -514,63 +593,65 @@ function PixPaymentBlock({
 
   return (
     <div className="flex w-full max-w-[460px] flex-col gap-6 border border-hairline bg-paper p-6 text-left">
-      <div className="flex items-center justify-between border-b border-hairline pb-4">
+      <div className="order-1 flex flex-wrap items-center justify-between gap-3 border-b border-hairline pb-4">
         <div>
-          <span className="font-mono text-[14px] uppercase tracking-wider font-semibold">
+          <h2 className="font-mono text-[14px] font-semibold tracking-wider uppercase">
             Pagamento via PIX
-          </span>
+          </h2>
           <p className="type-meta text-muted">Aprovação imediata</p>
         </div>
-        <Badge tone="clay">Aguardando pagamento</Badge>
+        <Badge tone="rust">Aguardando pagamento</Badge>
       </div>
 
       {qrSrc && (
-        <div className="flex flex-col items-center gap-2 py-2">
+        <div className="order-3 flex flex-col items-center gap-2 py-2 md:order-2">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={qrSrc}
             alt="QR Code PIX"
-            className="h-48 w-48 border border-hairline bg-white p-2"
+            width={192}
+            height={192}
+            className="size-48 border border-hairline bg-paper p-2"
           />
           <p className="text-small text-muted text-center">
-            Aponte a câmera do seu banco para o QR Code acima
+            Aponte a câmera do aplicativo do seu banco para o QR Code
           </p>
         </div>
       )}
 
       {order.pixPayload && (
-        <div className="flex flex-col gap-2">
-          <label className="type-meta text-muted">Código Copia e Cola</label>
+        // First on a phone, which cannot point its camera at its own screen.
+        <div className="order-2 flex flex-col gap-2 md:order-3">
+          <Label htmlFor="pix-code">Código Copia e Cola</Label>
           <div className="flex flex-col gap-2 sm:flex-row">
-            <input
+            <Input
+              id="pix-code"
               type="text"
               readOnly
               value={order.pixPayload}
-              className="min-w-0 border border-hairline bg-surface px-3 py-2 font-mono text-[12px] text-muted select-all sm:flex-1"
-              onClick={(e) => (e.target as HTMLInputElement).select()}
+              className="bg-warm font-mono text-[12px] text-muted sm:flex-1"
+              onClick={(event) => event.currentTarget.select()}
             />
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => void handleCopy()}
-              className="whitespace-nowrap"
-            >
-              {copied ? "Copiado!" : "Copiar código PIX"}
+            <Button type="button" onClick={() => void handleCopy()}>
+              {copied ? "Copiado" : "Copiar código PIX"}
             </Button>
           </div>
+          <p role="status" className="sr-only">
+            {copied ? "Código PIX copiado" : ""}
+          </p>
         </div>
       )}
 
-      <div className="border-t border-hairline pt-4 text-small text-muted flex flex-col gap-2">
+      <div className="order-4 flex flex-col gap-2 border-t border-hairline pt-4 text-small text-muted">
         <p className="font-medium text-ink">Como pagar:</p>
-        <ol className="list-decimal list-inside space-y-1 pl-1">
+        <ol className="list-decimal space-y-1 pl-5">
           <li>Abra o aplicativo do seu banco</li>
           <li>Selecione a opção de pagar com PIX (QR Code ou Copia e Cola)</li>
           <li>Confirme o valor e autorize a transferência</li>
         </ol>
       </div>
 
-      <div className="flex flex-col items-center gap-2 border-t border-hairline pt-4">
+      <div className="order-5 flex flex-col items-center gap-2 border-t border-hairline pt-4">
         <Button
           type="button"
           variant="secondary"
@@ -578,11 +659,13 @@ function PixPaymentBlock({
           onClick={onCheckStatus}
           className="w-full"
         >
-          {checking ? "Verificando..." : "Já fiz o pagamento (verificar)"}
+          {checking ? "Verificando" : "Já fiz o pagamento (verificar)"}
         </Button>
 
-        <p className="text-small text-muted text-center">
-          A confirmação é automática e costuma levar poucos segundos.
+        <p role="status" className="text-small text-muted text-center">
+          {checked
+            ? "Ainda sem confirmação. Ela é automática e chega também por e-mail."
+            : "A confirmação é automática e costuma levar poucos segundos."}
         </p>
       </div>
     </div>

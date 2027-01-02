@@ -16,17 +16,24 @@ type View = "signIn" | "forgot" | "forgotSent";
 export function SignInPanel({ returnTo }: { returnTo: string }) {
   const router = useRouter();
   const [view, setView] = useState<View>("signIn");
+  const [moved, setMoved] = useState(false);
+
+  function show(next: View) {
+    setView(next);
+    setMoved(true);
+  }
 
   if (view === "forgotSent") {
     return (
       <AuthPanel
+        takeFocus
         title="Verifique seu e-mail"
         // The backend answers identically whether or not the account exists —
         // it is anti-enumeration. This copy has to be just as indifferent, or
         // it hands back exactly the answer the backend withheld.
         note="Se houver uma conta com esse endereço, o link para redefinir a senha chega em instantes. Ele vale por uma hora."
       >
-        <Button variant="secondary" onClick={() => setView("signIn")}>
+        <Button variant="secondary" onClick={() => show("signIn")}>
           Voltar
         </Button>
       </AuthPanel>
@@ -36,12 +43,13 @@ export function SignInPanel({ returnTo }: { returnTo: string }) {
   if (view === "forgot") {
     return (
       <AuthPanel
+        takeFocus
         title="Redefinir senha"
         note="Enviamos um link para o e-mail cadastrado."
       >
         <ForgotPasswordForm
-          onSent={() => setView("forgotSent")}
-          onCancel={() => setView("signIn")}
+          onSent={() => show("forgotSent")}
+          onCancel={() => show("signIn")}
         />
       </AuthPanel>
     );
@@ -49,6 +57,7 @@ export function SignInPanel({ returnTo }: { returnTo: string }) {
 
   return (
     <AuthPanel
+      takeFocus={moved}
       title="Entrar"
       note="Você precisa de uma conta para montar a sacola."
     >
@@ -61,7 +70,7 @@ export function SignInPanel({ returnTo }: { returnTo: string }) {
           router.replace(returnTo);
           router.refresh();
         }}
-        onForgotPassword={() => setView("forgot")}
+        onForgotPassword={() => show("forgot")}
         onCreateAccount={() => router.push("/criar-conta")}
       />
     </AuthPanel>
@@ -121,10 +130,11 @@ function ForgotPasswordForm({
           autoComplete="email"
           placeholder="seu@email.com.br"
           value={email}
+          aria-describedby={error ? "forgot-error" : undefined}
           onChange={(event) => setEmail(event.target.value)}
         />
         {error ? (
-          <p role="alert" className="text-small text-clay">
+          <p id="forgot-error" role="alert" className="text-small text-clay">
             {error}
           </p>
         ) : null}
@@ -135,7 +145,7 @@ function ForgotPasswordForm({
           {submitting ? "Enviando" : "Enviar link"}
         </Button>
         <TextButton
-          className="text-small self-start text-muted"
+          className="text-small self-start py-1 text-muted"
           onClick={onCancel}
         >
           Voltar para a entrada

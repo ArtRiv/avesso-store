@@ -32,10 +32,11 @@ export function CreateAccountPanel() {
   if (registered) {
     return (
       <AuthPanel
+        takeFocus
         title="Confirme seu e-mail"
         note={`Enviamos um link de confirmação para ${registered}. Ele vale por 24 horas, e a conta só entra depois que você abrir esse link.`}
       >
-        <TextLink href="/" className="text-small text-muted">
+        <TextLink href="/" className="text-small self-start py-1 text-muted">
           Voltar ao catálogo
         </TextLink>
       </AuthPanel>
@@ -124,9 +125,11 @@ export function CreateAccountPanel() {
               placeholder="••••••••"
               value={password}
               aria-invalid={tooShort ? true : undefined}
+              aria-describedby="register-password-rule"
               onChange={(event) => setPassword(event.target.value)}
             />
             <p
+              id="register-password-rule"
               className={
                 tooShort ? "text-small text-clay" : "text-small text-muted"
               }

@@ -244,6 +244,19 @@ let orders = [
   },
 ];
 
+/** Um pedido já despachado, fora das listas, para a tela com rastreio. */
+const shippedOrder = {
+  ...orders[0],
+  id: 'ord-0900',
+  status: 'SHIPPED',
+  paymentMethod: 'CREDIT_CARD',
+  pixPayload: null,
+  paidAt: '2026-08-02T12:00:00.000Z',
+  shippedAt: '2026-08-03T12:00:00.000Z',
+  trackingCode: 'BR123456789BR',
+  trackingUrl: 'https://rastreamento.correios.com.br/BR123456789BR',
+};
+
 // Formas de pagamento desta loja, que cada teste pode trocar.
 const DEFAULT_PAYMENTS = {
   methods: ['PIX', 'CREDIT_CARD'],
@@ -720,7 +733,7 @@ const server = http.createServer(async (req, res) => {
   // Detalhes do Pedido
   if (path.startsWith('/orders/') && method === 'GET') {
     const orderId = path.replace('/orders/', '');
-    const found = orders.find((o) => o.id === orderId);
+    const found = [...orders, shippedOrder].find((o) => o.id === orderId);
     if (!found) {
       return sendJson(res, 404, { code: 'ORDER_NOT_FOUND', message: 'Pedido não encontrado' });
     }

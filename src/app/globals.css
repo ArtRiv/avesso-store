@@ -34,7 +34,7 @@
   --color-sage-wash: #c3c9bc;
 
   /* Label colour over a placeholder, light tone and dark tone. */
-  --color-tone-label: #8c8781;
+  --color-tone-label: rgb(10 10 10 / 0.65);
   --color-tone-label-inverse: rgb(255 255 255 / 0.55);
 
   /* ---- Back office -------------------------------------------------
@@ -53,7 +53,7 @@
      accent — rust stays rationed to the four places §1 allows. */
   --color-admin-bg: #f4f3f0;
   --color-admin-hairline: #e2e0da;
-  --color-admin-dim: #9a948e;
+  --color-admin-dim: #736d67;
   --color-shipped: #2c5c8a;
   --color-delivered: #14513c;
 
@@ -160,10 +160,17 @@
     font-weight: 400;
   }
 
-  /* Focus is a 1px ink border, never a coloured glow. */
+  /* Focus is a 1px ink border, never a coloured glow. `outline-none` on a
+     control turns it off for good: `focus-visible:outline-1` beside it does not
+     bring it back. Only a box that is focused by script uses it. */
   :focus-visible {
     outline: 1px solid var(--color-ink);
     outline-offset: 2px;
+  }
+
+  /* Where the skip link lands. */
+  main:focus-visible {
+    outline: none;
   }
 }
 

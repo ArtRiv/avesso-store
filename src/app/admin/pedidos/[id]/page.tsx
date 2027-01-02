@@ -1,6 +1,7 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
-import { Card, Crumb, PageHeader } from "@/components/admin/page-parts";
+import { Card, Crumb, PageHeader, ScrollFrame } from "@/components/admin/page-parts";
 import { StatusChip } from "@/components/admin/status-chip";
 import { ProductImage } from "@/components/product-image";
 import { requireAdminApi } from "@/lib/admin/session";
@@ -17,6 +18,14 @@ import {
 } from "@/lib/format";
 
 import { OrderActions } from "./order-actions";
+
+export async function generateMetadata(
+  props: PageProps<"/admin/pedidos/[id]">,
+): Promise<Metadata> {
+  const { id } = await props.params;
+
+  return { title: `Pedido ${formatOrderRef(id)}` };
+}
 
 type Order = components["schemas"]["OrderResponse"];
 
@@ -84,14 +93,14 @@ export default async function OrderDetailPage({
 
       <Lifecycle order={order} />
 
-      <div className="grid grid-cols-[2fr_1fr] items-start gap-6">
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[2fr_1fr]">
         <div className="flex flex-col gap-6">
           <Card
             title="Itens"
             note="Nome, tamanho e preço congelados na compra — renomear um tamanho depois não reescreve isto."
           >
-            <div className="flex flex-col">
-              <div className="grid grid-cols-[1fr_90px_120px_120px] gap-4 border-b border-admin-hairline pb-2.5">
+            <ScrollFrame label="Itens do pedido">
+              <div className="grid min-w-[540px] grid-cols-[1fr_50px_110px_110px] gap-4 border-b border-admin-hairline pb-2.5">
                 <span className="type-meta text-admin-dim">Peça</span>
                 <span className="type-meta text-right text-admin-dim">Qtd</span>
                 <span className="type-meta text-right text-admin-dim">Unitário</span>
@@ -101,7 +110,7 @@ export default async function OrderDetailPage({
               {order.items.map((item) => (
                 <div
                   key={`${item.variantId}-${item.productId}`}
-                  className="grid grid-cols-[1fr_90px_120px_120px] items-center gap-4 border-b border-admin-hairline py-4 last:border-b-0"
+                  className="grid min-w-[540px] grid-cols-[1fr_50px_110px_110px] items-center gap-4 border-b border-admin-hairline py-4 last:border-b-0"
                 >
                   <div className="flex items-center gap-3.5">
                     <ProductImage
@@ -139,7 +148,7 @@ export default async function OrderDetailPage({
                   </span>
                 </div>
               ))}
-            </div>
+            </ScrollFrame>
 
             <div className="flex flex-col gap-2.5 border-t border-admin-hairline pt-4.5">
               <Total label="Subtotal" value={order.itemsSubtotalCents} />
@@ -157,7 +166,7 @@ export default async function OrderDetailPage({
           </Card>
 
           <Card title="Entrega">
-            <div className="grid grid-cols-2 gap-6">
+            <div className="grid gap-6 md:grid-cols-2">
               <Field label="Endereço">
                 {order.shippingLine1}
                 {order.shippingLine2 ? ` · ${order.shippingLine2}` : ""}
@@ -184,7 +193,7 @@ export default async function OrderDetailPage({
               </Field>
             </div>
 
-            <div className="grid grid-cols-2 gap-6 border-t border-admin-hairline pt-4.5">
+            <div className="grid gap-6 border-t border-admin-hairline pt-4.5 md:grid-cols-2">
               <Field label="Código de rastreio">
                 {order.trackingCode ? (
                   <span className="font-mono text-[14px]">
@@ -204,7 +213,7 @@ export default async function OrderDetailPage({
                     href={order.trackingUrl}
                     rel="noreferrer"
                     target="_blank"
-                    className="font-mono text-[14px] hover:text-rust"
+                    className="inline-flex min-h-6 items-center font-mono text-[14px] hover:text-rust"
                   >
                     Abrir rastreio
                   </a>
@@ -215,7 +224,7 @@ export default async function OrderDetailPage({
             </div>
 
             {order.labelUrl ? (
-              <div className="flex items-center justify-between border-t border-admin-hairline pt-4.5">
+              <div className="flex flex-wrap items-center justify-between gap-4 border-t border-admin-hairline pt-4.5">
                 <div className="flex flex-col gap-1">
                   <span className="type-meta text-moss">Etiqueta de envio gerada</span>
                   <span className="text-[13px] text-muted">
@@ -230,7 +239,7 @@ export default async function OrderDetailPage({
                   rel="noreferrer"
                   className="inline-flex items-center gap-2 border border-admin-hairline bg-paper px-3.5 py-2 font-mono text-[13px] font-medium transition-colors hover:border-admin-dim hover:text-rust"
                 >
-                  📄 Baixar Etiqueta (PDF)
+                  Baixar etiqueta (PDF)
                 </a>
               </div>
             ) : null}
@@ -246,7 +255,7 @@ export default async function OrderDetailPage({
                 </span>
                 <a
                   href={`mailto:${order.buyer.email}`}
-                  className="text-[13px] text-muted hover:text-rust"
+                  className="flex min-h-6 items-center text-[13px] wrap-anywhere text-muted hover:text-rust"
                 >
                   {order.buyer.email}
                 </a>
@@ -329,10 +338,10 @@ function Lifecycle({ order }: { order: Order }) {
         : null;
 
   return (
-    <div className="flex items-center gap-0 border border-admin-hairline bg-paper px-7 py-6">
+    <div className="flex flex-col gap-4 border border-admin-hairline bg-paper p-5 lg:flex-row lg:items-center lg:gap-0 lg:px-7 lg:py-6">
       {steps.map((step, index) => (
-        <div key={step.label} className="flex flex-grow items-center last:flex-grow-0">
-          <div className="flex shrink-0 flex-col gap-1.5">
+        <div key={step.label} className="flex items-center lg:flex-grow lg:last:flex-grow-0">
+          <div className="flex flex-grow shrink-0 items-baseline justify-between gap-1.5 lg:flex-grow-0 lg:flex-col lg:items-start">
             <span
               className={`type-meta ${step.at ? "text-moss" : "text-admin-dim"}`}
             >
@@ -346,7 +355,7 @@ function Lifecycle({ order }: { order: Order }) {
           </div>
           {index < steps.length - 1 ? (
             <span
-              className={`mx-5 h-px flex-grow ${steps[index + 1].at ? "bg-moss" : "bg-admin-hairline"}`}
+              className={`mx-5 hidden h-px flex-grow lg:block ${steps[index + 1].at ? "bg-moss" : "bg-admin-hairline"}`}
             />
           ) : null}
         </div>
@@ -354,8 +363,8 @@ function Lifecycle({ order }: { order: Order }) {
 
       {exit ? (
         <>
-          <span className="mx-5 h-px w-10 bg-admin-hairline" />
-          <div className="flex shrink-0 flex-col gap-1.5">
+          <span className="mx-5 hidden h-px w-10 bg-admin-hairline lg:block" />
+          <div className="flex shrink-0 items-baseline justify-between gap-1.5 lg:flex-col lg:items-start">
             <span className={`type-meta ${exit.tone}`}>{exit.label}</span>
             <span className="font-mono text-[13px] tabular-nums text-muted">
               {shortStamp(exit.at)}

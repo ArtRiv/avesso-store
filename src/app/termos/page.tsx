@@ -18,7 +18,11 @@ export default function TermosPage() {
     <>
       <SiteHeader />
 
-      <main className="mx-auto flex w-full max-w-[960px] flex-1 flex-col px-6 py-12 md:px-12 md:py-16">
+      <main
+        id="conteudo"
+        tabIndex={-1}
+        className="mx-auto flex w-full max-w-[960px] flex-1 flex-col px-6 py-12 md:px-12 md:py-16"
+      >
         <header className="border-b border-hairline pb-8">
           <p className="type-meta text-muted">Contrato Eletrônico & Legislação</p>
           <h1 className="mt-2 text-h2 md:text-h1">Termos de Uso e Condições de Compra</h1>
@@ -105,7 +109,10 @@ export default function TermosPage() {
         </div>
 
         <div className="mt-12 border-t border-hairline pt-8">
-          <Link href="/" className="type-meta text-muted hover:text-ink">
+          <Link
+            href="/"
+            className="type-meta inline-flex min-h-6 items-center text-muted hover:text-ink"
+          >
             ← Voltar para a página inicial
           </Link>
         </div>

@@ -5,7 +5,7 @@ import { AuthPageShell } from "@/components/auth-page-shell";
 import { VerifyEmailForm } from "./verify-email-form";
 
 export const metadata: Metadata = {
-  title: "Confirmar e-mail · AVESSO",
+  title: "Confirmar e-mail",
   description: "Confirmação do endereço de e-mail da sua conta AVESSO.",
   // A single-use token sits in this URL. Keeping it out of search results is
   // the least this page can do about that.

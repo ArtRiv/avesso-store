@@ -28,7 +28,7 @@ para que ninguém precise abrir o canvas para construir a loja.
 Tons de imagem (placeholders de foto, ver §4):
 `bone #EDE9E1` · `stone #D8D3C9` · `ink-wash #2A2724` · `clay-wash #C9BCB0` · `sage-wash #C3C9BC`
 
-Texto sobre placeholder: `#8C8781` em tom claro, `rgba(255,255,255,0.55)` em tom escuro.
+Texto sobre placeholder: `rgba(10,10,10,0.65)` em tom claro, `rgba(255,255,255,0.55)` em tom escuro.
 
 **Rust é racionado.** Ele aparece no CTA de recuperação do conflito de
 estoque, na barra de espera, no badge de últimas unidades e
@@ -88,9 +88,14 @@ height:48px; border:1px solid #E4E0D8; border-radius:2px; background:#FFFFFF;
 padding:0 16px; font:400 16px/1 Archivo,sans-serif;
 ```
 - preenchido → `border-color:#0A0A0A`
-- erro → `border-color:#8C2F2F` + mensagem em `400 14px/1.5 Archivo` na cor `clay`
+- em foco → a borda fica com 2px, por dentro
+- erro → `border-color:#8C2F2F`, também quando preenchido, + mensagem em
+  `400 14px/1.5 Archivo` na cor `clay`
 - CEP e campos numéricos usam `font-family:'JetBrains Mono'`
 - label acima, em estilo `meta`, cor `muted` (ou `clay` no estado de erro)
+
+**Foco do teclado** — contorno de `1px` em `ink`, a `2px` do controle. Vem de
+`globals.css` para tudo; nenhum controle o desliga.
 
 **Badge**
 ```css
@@ -113,7 +118,8 @@ imagem 4:5, border:1px solid #E4E0D8, background:<tom>
 nome        400 16px/1.55 Archivo
 preço + badge  flex, gap:12px, align-items:center
 ```
-Produto esgotado no grid: `opacity:.45`, `filter:grayscale(1)`, preço em `muted`.
+Produto esgotado no grid: imagem em `opacity:.45` e `filter:grayscale(1)`, nome e
+preço em `muted`, badge inteiro.
 
 **Header** — `height:80px`, `border-bottom:1px solid #E4E0D8`, `padding:0 96px`,
 três blocos em `space-between`: wordmark · categorias em meta · `Buscar`/`Conta`/`Sacola (N)` em meta.
@@ -174,6 +180,9 @@ Título `Entre para montar sua sacola`, nota "A peça e o tamanho P ficam
 guardados. Você continua nesta página.", campos e-mail/senha, `Entrar`
 primário, `Criar conta` secundário, `Esqueci minha senha` em link.
 A página **não navega**.
+O mesmo painel, com até 480px e centralizado, é o corpo de `/entrar`,
+`/criar-conta`, `/reset-password` e `/verify-email`. Quando um painel toma o
+lugar de outro, o foco vai para o título novo.
 
 **06 — Sacola**: linhas separadas por fio (imagem 4:5 pequena, nome,
 `Tamanho X · Remover`, preço unitário, stepper `− N +`, total à direita;
@@ -219,6 +228,11 @@ nada foi cobrado. Se o processador já tem o pagamento, a página volta a
 e ainda pode ser paga, uma frase diz isso no lugar do formulário, com a data em
 que outra será aceita, se houver, e o e-mail da loja.
 
+*A caminho*: o h1 vira `Seu pedido está a caminho`, com o `Código de rastreio` e
+`Acompanhar a entrega` quando existem. Entregue, cancelado e reembolsado também
+têm h1 próprio: `Pedido entregue`, `Pedido cancelado`, `Pedido reembolsado`.
+No PIX, o celular mostra o código Copia e Cola antes do QR Code.
+
 **10 — Conflito de estoque** (no celular, badge e preço descem para baixo do
 nome): item removido marcado em clay com nome e
 preço riscados e `filter:grayscale(1)` · banner no topo do resumo com
@@ -231,6 +245,26 @@ CTA rust `Finalizar com 2 peças — R$ 522,30` · nota `Nada foi cobrado ainda.
 O canvas traz ainda a linha "Os outros dois itens seguem reservados apenas
 até o pagamento." **Ela não vai para o código** — contradiz o artboard 06 e
 o backend. Ver §8.
+
+### Telas estreitas
+
+O canvas só desenha 1440px. Abaixo disso:
+
+- Padding lateral: 24px, 48px a partir de 768px, 96px a partir de 1024px.
+- O h1 de página usa o papel `h2` no celular e volta a `h1` em 768px (na PDP, em
+  1024px); o h2 de seção faz o mesmo com `h3` e `h2`.
+- O hero é quadrado no celular, para o título e o CTA caberem acima do rótulo.
+  `Em destaque` é 3-up a partir de 640px.
+- Os filtros do catálogo ficam atrás de um botão até 1024px: `Filtrar`, no desenho
+  do seletor de ordenação, com o que está escolhido. Escolher fecha o painel.
+- A PDP tem as duas colunas a partir de 768px, e a linha de tamanhos quebra.
+- As categorias do header entram no `Menu` até 1024px, um painel à direita. No
+  celular os três atalhos ficam só com o ícone, e o nome continua para o leitor
+  de tela.
+- Em `Meus pedidos` a linha tem quatro colunas a partir de 768px. No celular são
+  duas linhas: número e total, depois data e status.
+- No conflito de estoque o resumo fica abaixo do botão, e a tela rola até o aviso.
+- O que se toca tem pelo menos 24px de altura, e 44px no header.
 
 ---
 
@@ -303,6 +337,10 @@ Bandeiras: Visa · Mastercard · Elo · Pix · Boleto
   não carregaram`, a promessa de que a página tenta de novo sozinha, a barra de
   espera durante a tentativa e um botão secundário `Tentar de novo`. O resto da
   página continua de pé.
+- Uma tela que não carregou diz qual foi e dá dois caminhos: `Tentar de novo` e
+  uma saída. Ela nunca sai da página sozinha.
+- `404` é `Página não encontrada`, sem dizer se a coisa não existe ou se é de
+  outra pessoa.
 
 ## 7. Proibido
 

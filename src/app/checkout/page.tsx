@@ -12,7 +12,7 @@ import { CheckoutHeader } from "./checkout-header";
 import { CheckoutView } from "./checkout-view";
 
 export const metadata: Metadata = {
-  title: "Finalizar pedido · AVESSO",
+  title: "Finalizar pedido",
   robots: { index: false, follow: false },
 };
 
@@ -43,7 +43,11 @@ export default async function CheckoutPage() {
   return (
     <>
       <CheckoutHeader />
-      <main className="flex flex-1 flex-col">
+      <main
+        id="conteudo"
+        tabIndex={-1}
+        className="flex flex-1 flex-col"
+      >
         <CheckoutView
           initialCart={cart}
           photos={photos}
@@ -64,7 +68,7 @@ async function loadCart(): Promise<Cart> {
   }
 
   // A ApiError lançada por unwrap() em caso de falha (502/503) é capturada
-  // pelo boundary checkout/error.tsx, que redireciona para /sacola.
+  // pelo boundary checkout/error.tsx, que oferece tentar de novo.
   const cart = unwrap(await api.GET("/cart"));
 
   // Carrinho vazio — redireciona para /sacola, que exibe o estado vazio.

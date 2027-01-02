@@ -35,7 +35,7 @@ export function OrderSearch({
   return (
     <form
       role="search"
-      className="flex items-center gap-2"
+      className="flex flex-wrap items-center gap-2 lg:shrink-0 lg:flex-nowrap"
       onSubmit={(event) => {
         event.preventDefault();
         searchNow();
@@ -47,7 +47,7 @@ export function OrderSearch({
         placeholder="Buscar por nº ou cliente..."
         aria-label="Buscar por número ou cliente"
         inputSize="admin"
-        className="w-56 font-mono text-[13px]"
+        className="w-56 min-w-0 flex-grow font-mono text-[13px] md:flex-grow-0"
       />
       <Button type="submit" variant="secondary" size="admin">
         Buscar
@@ -55,7 +55,7 @@ export function OrderSearch({
       {search ? (
         <FilterLink
           href={ordersHref({ status, search: "" })}
-          className="type-meta text-[11px] text-muted hover:text-rust"
+          className="type-meta flex min-h-6 items-center text-[11px] text-muted hover:text-rust"
         >
           Limpar
         </FilterLink>

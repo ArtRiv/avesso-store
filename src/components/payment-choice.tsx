@@ -293,6 +293,7 @@ export function PaymentChoice({
             autoCorrect="off"
             spellCheck={false}
             className="font-mono"
+            placeholder="000.000.000-00"
             value={document}
             aria-invalid={documentError !== null}
             aria-describedby={
@@ -361,7 +362,6 @@ function MethodButton({
       onClick={onSelect}
       className={cn(
         "flex cursor-pointer flex-col gap-2 border p-5 text-left transition-colors",
-        "outline-none focus-visible:outline-1 focus-visible:outline-ink focus-visible:outline-offset-2",
         selected
           ? "border-ink bg-paper"
           : "border-hairline bg-transparent hover:border-ink/40",

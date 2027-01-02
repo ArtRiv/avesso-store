@@ -13,12 +13,15 @@ import { cn } from "@/lib/utils";
  * markup stays where the screen can see it.
  */
 
+/** The box of a control that is only an icon: the glyph is too small to tap. */
+export const ICON_BUTTON = "flex size-9 shrink-0 items-center justify-center";
+
 /** The back link above a detail screen's title. */
 export function Crumb({ href, label }: { href: string; label: string }) {
   return (
     <Link
       href={href}
-      className="type-meta flex w-fit items-center gap-2.5 text-muted hover:text-rust"
+      className="type-meta flex min-h-6 w-fit items-center gap-2.5 text-muted hover:text-rust"
     >
       <BackIcon />
       {label}
@@ -39,13 +42,13 @@ export function PageHeader({
   children?: React.ReactNode;
 }) {
   return (
-    <div className="flex items-start justify-between gap-6">
-      <div className="flex flex-col gap-2.5">
-        <h1 className="font-heading text-h2">{title}</h1>
-        {meta ? <div className="flex items-center gap-3">{meta}</div> : null}
+    <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
+      <div className="flex min-w-0 flex-col gap-2.5">
+        <h1 className="font-heading text-h2 wrap-anywhere">{title}</h1>
+        {meta ? <div className="flex flex-wrap items-center gap-3">{meta}</div> : null}
       </div>
       {children ? (
-        <div className="flex shrink-0 gap-2.5">{children}</div>
+        <div className="flex max-w-full flex-wrap gap-2.5">{children}</div>
       ) : null}
     </div>
   );
@@ -70,7 +73,7 @@ export function Card({
   return (
     <section
       className={cn(
-        "flex flex-col gap-5 border border-admin-hairline bg-paper p-7",
+        "flex flex-col gap-5 border border-admin-hairline bg-paper p-5 md:p-7",
         className,
       )}
     >
@@ -85,16 +88,52 @@ export function Card({
   );
 }
 
-/** The bordered box a table sits in. */
-export function TableFrame({ children }: { children: React.ReactNode }) {
+/**
+ * Something wider than a phone that scrolls inside its own box rather than
+ * pushing the page sideways. It takes the focus so that the arrow keys scroll it.
+ */
+export function ScrollFrame({
+  label,
+  className,
+  children,
+}: {
+  label: string;
+  className?: string;
+  children: React.ReactNode;
+}) {
   return (
-    <div className="border border-admin-hairline bg-paper">
-      {/* Wide tables scroll inside their own frame rather than pushing the
-          page sideways. */}
-      <div className="overflow-x-auto">
-        <table className="w-full border-collapse">{children}</table>
-      </div>
+    <div
+      role="region"
+      aria-label={label}
+      tabIndex={0}
+      // Positioned, so that hidden labels inside it scroll along.
+      className={cn("relative overflow-x-auto", className)}
+    >
+      {children}
     </div>
+  );
+}
+
+/** The bordered box a table sits in. */
+export function TableFrame({
+  label,
+  className,
+  children,
+}: {
+  label: string;
+  /** The width the columns need before the frame starts to scroll. */
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <ScrollFrame
+      label={label}
+      className="border border-admin-hairline bg-paper"
+    >
+      <table className={cn("w-full border-collapse", className)}>
+        {children}
+      </table>
+    </ScrollFrame>
   );
 }
 

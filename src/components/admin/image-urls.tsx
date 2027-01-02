@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { PlusIcon, TrashIcon } from "@/components/admin-icons";
+import { ICON_BUTTON } from "@/components/admin/page-parts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { isAllowedImageUrl } from "@/lib/image-hosts";
@@ -113,7 +114,7 @@ export function ImageUrls({
                 )}
               </div>
 
-              <div className="flex shrink-0 flex-col gap-1">
+              <div className="flex shrink-0 flex-col">
                 <button
                   type="button"
                   aria-label="Mover para cima"
@@ -121,7 +122,7 @@ export function ImageUrls({
                   onClick={() => {
                     move(index, index - 1);
                   }}
-                  className="type-meta text-[11px] text-muted hover:text-ink disabled:text-admin-hairline"
+                  className={`${ICON_BUTTON} type-meta text-muted hover:text-ink disabled:text-admin-hairline`}
                 >
                   ↑
                 </button>
@@ -132,7 +133,7 @@ export function ImageUrls({
                   onClick={() => {
                     move(index, index + 1);
                   }}
-                  className="type-meta text-[11px] text-muted hover:text-ink disabled:text-admin-hairline"
+                  className={`${ICON_BUTTON} type-meta text-muted hover:text-ink disabled:text-admin-hairline`}
                 >
                   ↓
                 </button>
@@ -142,7 +143,7 @@ export function ImageUrls({
                   onClick={() => {
                     onChange(urls.filter((_, i) => i !== index));
                   }}
-                  className="text-muted hover:text-clay"
+                  className={`${ICON_BUTTON} text-muted hover:text-clay`}
                 >
                   <TrashIcon size={13} />
                 </button>
@@ -183,6 +184,7 @@ export function ImageUrls({
             type="button"
             variant="secondary"
             size="admin"
+            aria-label="Adicionar imagem"
             disabled={draft.trim() === ""}
             onClick={add}
           >
@@ -190,7 +192,11 @@ export function ImageUrls({
           </Button>
         </div>
 
-        {error ? <p className="text-[12px] text-clay">{error}</p> : null}
+        {error ? (
+          <p role="alert" className="text-[12px] text-clay">
+            {error}
+          </p>
+        ) : null}
       </div>
 
       <p className="text-[12px] leading-relaxed text-admin-dim">

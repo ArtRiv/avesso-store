@@ -7,15 +7,22 @@ import { unwrap } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
 import { SessionPaused } from "@/components/session-paused";
 import { customerApi, sessionPaused } from "@/lib/auth/session";
+import { formatOrderRef } from "@/lib/format";
 import { paymentMethodsOrNull } from "@/lib/payment-methods";
 import type { components } from "@/lib/api/schema";
 
 import { OrderView } from "./order-view";
 
-export const metadata: Metadata = {
-  title: "Pedido · AVESSO",
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata(
+  props: PageProps<"/pedido/[id]">,
+): Promise<Metadata> {
+  const { id } = await props.params;
+
+  return {
+    title: `Pedido ${formatOrderRef(id)}`,
+    robots: { index: false, follow: false },
+  };
+}
 
 type Order = components["schemas"]["OrderResponse"];
 
@@ -41,7 +48,11 @@ export default async function OrderPage(props: PageProps<"/pedido/[id]">) {
   return (
     <>
       <SiteHeader />
-      <main className="flex flex-1 flex-col">
+      <main
+        id="conteudo"
+        tabIndex={-1}
+        className="flex flex-1 flex-col"
+      >
         {/* Set by /checkout/cancel, and the only way this page can know that
             the buyer came back from Stripe without paying. Without it a
             cancelled order and one waiting on its webhook look identical, and

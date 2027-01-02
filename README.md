@@ -41,7 +41,7 @@ pnpm api:types
 pnpm dev
 ```
 
-A aplicação estará disponível em `http://localhost:3001` (ou `http://localhost:3000`).
+A aplicação estará disponível em `http://localhost:5173`.
 
 ```bash
 # Build e execução em produção

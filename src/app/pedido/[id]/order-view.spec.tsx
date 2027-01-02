@@ -99,6 +99,34 @@ describe("paying an order again", () => {
     });
   });
 
+  it("can pay again when the browser brings the page back from the gateway", async () => {
+    const user = userEvent.setup();
+    const leave = vi.spyOn(window, "location", "get").mockReturnValue({
+      ...window.location,
+      href: "",
+    });
+    answerWith(
+      Response.json({
+        ...unpaid,
+        payment: { mode: "hosted", url: "https://gateway.test/1" },
+      }),
+    );
+
+    render(<OrderView initialOrder={unpaid} cancelledAtProvider={false} paymentMethods={methods} />);
+    await user.click(pay());
+    expect(
+      await screen.findByRole("button", { name: "Abrindo o pagamento" }),
+    ).toBeDisabled();
+
+    act(() => {
+      window.dispatchEvent(
+        Object.assign(new Event("pageshow"), { persisted: true }),
+      );
+    });
+    expect(pay()).toBeEnabled();
+    leave.mockRestore();
+  });
+
   it("asks for another method when the chosen one is gone", async () => {
     const user = userEvent.setup();
     answerWith(
@@ -218,6 +246,70 @@ describe("waiting for a payment", () => {
     expect(screen.getByText(/Entrega estimada/)).toBeInTheDocument();
   });
 
+  describe("back from the gateway, with the page as it was left", () => {
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    const restore = () =>
+      act(() => {
+        window.dispatchEvent(
+          Object.assign(new Event("pageshow"), { persisted: true }),
+        );
+      });
+
+    /** Pays, stays away past the polling limit, and comes back. */
+    async function leaveAndReturn(found: Order, cancelled = false) {
+      vi.spyOn(window, "location", "get").mockReturnValue({
+        ...window.location,
+        href: "",
+      });
+      api.pay = () =>
+        Response.json({
+          ...unpaid,
+          payment: { mode: "hosted", url: "https://gateway.test/1" },
+        });
+      api.order = unpaid;
+      render(
+        <OrderView initialOrder={unpaid} cancelledAtProvider={cancelled} paymentMethods={methods} />,
+      );
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      await user.click(screen.getByRole("button", { name: "Pagar pedido" }));
+      await pass(75_000);
+
+      api.order = found;
+      restore();
+      await pass(0);
+    }
+
+    it("shows a payment that arrived meanwhile", async () => {
+      await leaveAndReturn({ ...sentToGateway, status: "PAID", paidAt: new Date().toISOString() });
+
+      expect(screen.getByText(/Entrega estimada/)).toBeInTheDocument();
+      expect(pay()).toBeNull();
+    });
+
+    it.each([
+      ["the order had no payment page", false],
+      ["the address says the payment was given up", true],
+    ])("does not claim nothing was charged when %s", async (_, cancelled) => {
+      await leaveAndReturn(unpaid, cancelled);
+
+      expect(screen.queryByText("Nada foi cobrado ainda.")).toBeNull();
+      expect(screen.getByText(/Se você já pagou/)).toBeInTheDocument();
+    });
+
+    it("keeps looking for the confirmation", async () => {
+      await leaveAndReturn(sentToGateway);
+      expect(screen.getByText(/costuma levar/)).toBeInTheDocument();
+
+      api.order = { ...sentToGateway, status: "PAID", paidAt: new Date().toISOString() };
+      await pass(3_000);
+
+      expect(screen.getByText(/Entrega estimada/)).toBeInTheDocument();
+    });
+  });
+
   it.each([
     ["2027-01-05T15:30:00.000Z", /5 de janeiro/],
     [undefined, null],
@@ -290,7 +382,7 @@ describe("OrderView with PIX payment", () => {
     expect(writeTextMock).toHaveBeenCalledWith(
       "00020126360014BR.GOV.BCB.PIX0114TESTE1234567890",
     );
-    expect(screen.getByRole("button", { name: "Copiado!" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Copiado" })).toBeInTheDocument();
   });
 
   it("renders Paid state when order is PAID", () => {
@@ -304,5 +396,47 @@ describe("OrderView with PIX payment", () => {
 
     expect(screen.getAllByText("Pago")).toHaveLength(2);
     expect(screen.queryByText("Pagamento via PIX")).not.toBeInTheDocument();
+  });
+});
+
+describe("where the order is", () => {
+  const shipped: Order = {
+    ...mockPixOrder,
+    status: "SHIPPED",
+    trackingCode: "BR123456789BR",
+    trackingUrl: "https://rastreamento.correios.com.br/BR123456789BR",
+  };
+  const show = (order: Order) =>
+    render(<OrderView initialOrder={order} cancelledAtProvider={false} paymentMethods={null} />);
+
+  it("shows the code and the page of a shipped order", () => {
+    show(shipped);
+
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
+      "Seu pedido está a caminho",
+    );
+    expect(screen.getByText("BR123456789BR")).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Acompanhar a entrega" }),
+    ).toHaveAttribute("href", shipped.trackingUrl);
+  });
+
+  it("says when a shipment has no code", () => {
+    show({ ...shipped, trackingCode: null, trackingUrl: null });
+
+    expect(
+      screen.getByText("Esta entrega não tem código de rastreio."),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Acompanhar a entrega" })).toBeNull();
+  });
+
+  it.each([
+    ["DELIVERED", "Pedido entregue"],
+    ["CANCELLED", "Pedido cancelado"],
+    ["REFUNDED", "Pedido reembolsado"],
+  ] as const)("names a %s order", (status, heading) => {
+    show({ ...shipped, status });
+
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(heading);
   });
 });

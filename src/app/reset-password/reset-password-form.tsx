@@ -45,6 +45,7 @@ export function ResetPasswordForm({ token }: { token: string | null }) {
   if (done) {
     return (
       <AuthPanel
+        takeFocus
         title="Senha alterada"
         note="Encerramos as sessões abertas em todos os aparelhos. Entre novamente com a senha nova."
       >
@@ -114,9 +115,13 @@ export function ResetPasswordForm({ token }: { token: string | null }) {
             placeholder="••••••••"
             value={password}
             aria-invalid={tooShort ? true : undefined}
+            aria-describedby="new-password-rule"
             onChange={(event) => setPassword(event.target.value)}
           />
-          <p className={tooShort ? "text-small text-clay" : "text-small text-muted"}>
+          <p
+            id="new-password-rule"
+            className={tooShort ? "text-small text-clay" : "text-small text-muted"}
+          >
             Pelo menos {MIN_LENGTH} caracteres. Não exigimos símbolos nem
             números.
           </p>
@@ -138,14 +143,21 @@ export function ResetPasswordForm({ token }: { token: string | null }) {
             placeholder="••••••••"
             value={confirmation}
             aria-invalid={mismatch ? true : undefined}
+            aria-describedby={mismatch ? "confirm-password-error" : undefined}
             onChange={(event) => setConfirmation(event.target.value)}
           />
           {mismatch ? (
-            <p className="text-small text-clay">As duas senhas não coincidem.</p>
+            <p id="confirm-password-error" className="text-small text-clay">
+              As duas senhas não coincidem.
+            </p>
           ) : null}
         </div>
 
-        {error ? <p className="text-small text-clay">{error}</p> : null}
+        {error ? (
+          <p role="alert" className="text-small text-clay">
+            {error}
+          </p>
+        ) : null}
 
         <Button
           type="submit"

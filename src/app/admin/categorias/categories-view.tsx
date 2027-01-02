@@ -4,7 +4,14 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { PencilIcon, TrashIcon } from "@/components/admin-icons";
-import { Card, TableFrame, Td, Th, Tr } from "@/components/admin/page-parts";
+import {
+  Card,
+  ICON_BUTTON,
+  TableFrame,
+  Td,
+  Th,
+  Tr,
+} from "@/components/admin/page-parts";
 import { DeleteCategoryDialog } from "@/components/admin/delete-category-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -79,14 +86,16 @@ export function CategoriesView({
         </p>
       ) : null}
 
-      <div className="grid grid-cols-[2fr_1fr] items-start gap-6">
-        <TableFrame>
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[2fr_1fr]">
+        <TableFrame label="Categorias" className="min-w-[500px]">
           <thead>
             <Tr>
               <Th>Nome</Th>
               <Th>Slug</Th>
               <Th className="w-[100px] text-right">Peças</Th>
-              <Th className="w-20" />
+              <Th className="w-28">
+                <span className="sr-only">Ações</span>
+              </Th>
             </Tr>
           </thead>
           <tbody>
@@ -96,8 +105,8 @@ export function CategoriesView({
                   colSpan={4}
                   className="px-5 py-12 text-center text-small text-muted"
                 >
-                  Nenhuma categoria ainda. A primeira entra pelo formulário ao
-                  lado.
+                  Nenhuma categoria ainda. A primeira entra pelo formulário
+                  desta tela.
                 </td>
               </tr>
             ) : (
@@ -139,7 +148,7 @@ export function CategoriesView({
                       {counts[category.id] ?? 0}
                     </Td>
                     <Td>
-                      <div className="flex justify-end gap-3">
+                      <div className="-my-2 flex justify-end">
                         <button
                           type="button"
                           aria-label={`Renomear ${category.name}`}
@@ -148,7 +157,7 @@ export function CategoriesView({
                             setError(null);
                             setEditing(category.id);
                           }}
-                          className="text-muted outline-none hover:text-ink focus-visible:outline-1 focus-visible:outline-ink disabled:text-admin-hairline"
+                          className={`${ICON_BUTTON} text-muted hover:text-ink disabled:text-admin-hairline`}
                         >
                           <PencilIcon />
                         </button>
@@ -160,7 +169,7 @@ export function CategoriesView({
                             setError(null);
                             setDeleting(category);
                           }}
-                          className="text-muted outline-none hover:text-clay focus-visible:outline-1 focus-visible:outline-ink disabled:text-admin-hairline"
+                          className={`${ICON_BUTTON} text-muted hover:text-clay disabled:text-admin-hairline`}
                         >
                           <TrashIcon />
                         </button>
@@ -266,14 +275,14 @@ function EditRow({
             onClick={() => {
               void onSave({ name: name.trim(), slug: slug.trim() });
             }}
-            className="type-meta text-[11px] hover:text-rust disabled:text-admin-dim"
+            className="type-meta min-h-6 text-[11px] hover:text-rust disabled:text-admin-dim"
           >
             Salvar
           </button>
           <button
             type="button"
             onClick={onCancel}
-            className="type-meta text-[11px] text-muted hover:text-rust"
+            className="type-meta min-h-6 text-[11px] text-muted hover:text-rust"
           >
             Cancelar
           </button>
@@ -363,7 +372,7 @@ function NewCategory({
             onChange={(event) => {
               setDescription(event.target.value);
             }}
-            className="min-h-20 w-full rounded-[2px] border border-hairline bg-paper p-3.5 text-[15px] leading-relaxed outline-none placeholder:text-admin-dim focus-visible:border-ink"
+            className="min-h-20 w-full rounded-[2px] border border-hairline bg-paper p-3.5 text-[15px] leading-relaxed placeholder:text-admin-dim focus-visible:border-ink focus-visible:-outline-offset-2"
           />
         </div>
 

@@ -313,6 +313,9 @@ test.describe("cancelar um pedido sem pagamento, a 375px", () => {
     await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
     await expect(cancel(page)).toHaveCount(0);
     await expectNoSidewaysScroll(page);
+
+    await page.reload();
+    await expect(page.getByText(/Se você chegou a pagar/)).toBeVisible();
   });
 
   test("com o pagamento já feito, volta a esperar a confirmação", async ({ page, request }) => {

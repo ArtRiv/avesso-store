@@ -441,6 +441,41 @@ describe("where the order is", () => {
   });
 });
 
+describe("a cancelled order, opened again", () => {
+  const cancelled: Order = {
+    ...mockPixOrder,
+    status: "CANCELLED",
+    cancelledAt: "2027-01-02T12:00:00.000Z",
+  };
+  const note = () => screen.queryByText(/Não há pagamento registrado neste pedido/);
+  const show = (order: Order) =>
+    render(<OrderView initialOrder={order} cancelledAtProvider={false} paymentMethods={null} />);
+
+  it.each([
+    ["PIX", cancelled],
+    ["card", { ...cancelled, paymentMethod: "CREDIT_CARD", pixPayload: null }],
+  ] as const)("says where to write when no payment was recorded (%s)", (_, order) => {
+    show(order);
+
+    expect(note()).toHaveTextContent(/Se você chegou a pagar, escreva para .+@.+\.$/);
+    expect(screen.getByRole("link", { name: /@/ })).toHaveAttribute(
+      "href",
+      expect.stringMatching(/^mailto:/),
+    );
+  });
+
+  it.each([
+    ["refunded", { ...cancelled, status: "REFUNDED", refundedAt: "2027-01-02T12:00:00.000Z" }],
+    ["cancelled, with the money given back", { ...cancelled, refundedAt: "2027-01-02T12:00:00.000Z" }],
+    ["cancelled, with a recorded payment", { ...cancelled, paidAt: "2027-01-02T11:00:00.000Z" }],
+    ["still open", mockPixOrder],
+  ] as const)("does not when it is %s", (_, order) => {
+    show(order);
+
+    expect(note()).toBeNull();
+  });
+});
+
 describe("cancelling an unpaid order", () => {
   const unpaid: Order = {
     ...mockPixOrder,
@@ -498,7 +533,7 @@ describe("cancelling an unpaid order", () => {
     await waitFor(() => expect(heading()).toHaveTextContent("Pedido cancelado"));
     expect(heading()).toHaveFocus();
     expect(screen.queryByRole("button", { name: "Cancelar pedido" })).toBeNull();
-    expect(screen.queryByText(/Se você chegou a pagar/)).toBeNull();
+    expect(screen.getByText(/Se você chegou a pagar/)).toBeInTheDocument();
   });
 
   it("does not promise that nothing was charged when a payment was possible", async () => {

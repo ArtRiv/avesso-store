@@ -123,8 +123,6 @@ export function OrderView({
   const holdRef = useRef<HTMLParagraphElement>(null);
   const [cancelling, setCancelling] = useState(false);
   const [cancelError, setCancelError] = useState<string | null>(null);
-  /** Cancelled from here, while a payment could still have been on its way. */
-  const [cancelledMidPayment, setCancelledMidPayment] = useState(false);
 
   const isPix = order.paymentMethod === "PIX";
   const hasPix = isPix && Boolean(order.pixPayload);
@@ -253,10 +251,7 @@ export function OrderView({
 
   function showCancelled(next: Order) {
     // The control that had the focus goes away with the status.
-    flushSync(() => {
-      setOrder(next);
-      setCancelledMidPayment(mayBeCharged);
-    });
+    flushSync(() => setOrder(next));
     headingRef.current?.focus();
   }
 
@@ -500,9 +495,11 @@ export function OrderView({
         <Shipment order={order} arrival={arrival} />
       ) : null}
 
-      {order.status === "CANCELLED" && cancelledMidPayment ? (
+      {/* Whoever cancelled it: the customer, the store or the deadline. */}
+      {order.status === "CANCELLED" && !order.paidAt && !order.refundedAt ? (
         <p className="w-full max-w-[420px] text-small text-muted">
-          Se você chegou a pagar, escreva para{" "}
+          Não há pagamento registrado neste pedido. Se você chegou a pagar,
+          escreva para{" "}
           <a
             href={`mailto:${siteConfig.legal.contact.email}`}
             className="text-ink underline hover:text-rust"

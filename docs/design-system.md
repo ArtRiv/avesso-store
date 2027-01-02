@@ -240,6 +240,8 @@ não oferece mais pagar nem cancelar.
 *A caminho*: o h1 vira `Seu pedido está a caminho`, com o `Código de rastreio` e
 `Acompanhar a entrega` quando existem. Entregue, cancelado e reembolsado também
 têm h1 próprio: `Pedido entregue`, `Pedido cancelado`, `Pedido reembolsado`.
+Um cancelado sem pagamento registrado diz isso, com o e-mail da loja para quem
+chegou a pagar, seja quem for que cancelou.
 No PIX, o celular mostra o código Copia e Cola antes do QR Code.
 
 **10 — Conflito de estoque** (no celular, badge e preço descem para baixo do

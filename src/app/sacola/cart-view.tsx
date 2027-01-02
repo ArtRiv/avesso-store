@@ -135,10 +135,10 @@ export function CartView({
   }
 
   return (
-    <section className="grid grid-cols-1 items-start gap-12 px-6 py-12 md:px-12 lg:grid-cols-[8fr_4fr] lg:gap-16 lg:px-24 lg:py-16">
+    <section className="grid grid-cols-1 items-start gap-12 px-6 py-8 md:px-12 md:py-12 lg:grid-cols-[8fr_4fr] lg:gap-16 lg:px-24 lg:py-16">
       <div className="flex flex-col gap-8">
         <div className="flex items-baseline gap-4">
-          <h1 ref={heading} tabIndex={-1} className="text-h1 outline-none">
+          <h1 ref={heading} tabIndex={-1} className="text-h2 outline-none md:text-h1">
             Sua sacola
           </h1>
           <p className="type-meta text-muted">
@@ -237,6 +237,7 @@ function CartRow({
         // On a phone the piece takes the first two lines, and the stepper and
         // the line total share the third.
         "max-md:grid-cols-[64px_1fr_auto] max-md:gap-x-4 max-md:gap-y-3",
+        "max-[22.5rem]:grid-cols-[48px_1fr_auto] max-[22.5rem]:gap-x-2",
         "md:grid-cols-[64px_1fr_100px_120px_110px] md:gap-6",
         busy && "opacity-60",
       )}
@@ -247,7 +248,7 @@ function CartRow({
         imageUrls={imageUrls}
         sizes="64px"
         showLabel={false}
-        className="w-16 self-start max-md:row-span-3 md:self-center"
+        className="w-16 self-start max-md:row-span-3 max-[22.5rem]:w-12 md:self-center"
       />
 
       <div className="flex flex-col gap-2 max-md:col-span-2">
@@ -263,7 +264,7 @@ function CartRow({
             disabled={busy}
             onClick={onRemove}
             aria-label={`Remover ${product.name}, tamanho ${variant.label}`}
-            className="type-meta text-muted hover:text-rust disabled:pointer-events-none"
+            className="type-meta py-1 text-muted hover:text-rust disabled:pointer-events-none"
           >
             Remover
           </button>

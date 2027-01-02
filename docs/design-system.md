@@ -258,6 +258,7 @@ O canvas só desenha 1440px. Abaixo disso:
   de tela.
 - Em `Meus pedidos` a linha tem quatro colunas a partir de 768px. No celular são
   duas linhas: número e total, depois data e status.
+- No conflito de estoque o resumo fica abaixo do botão, e a tela rola até o aviso.
 - O que se toca tem pelo menos 24px de altura, e 44px no header.
 
 ---

@@ -293,6 +293,7 @@ export function PaymentChoice({
             autoCorrect="off"
             spellCheck={false}
             className="font-mono"
+            placeholder="000.000.000-00"
             value={document}
             aria-invalid={documentError !== null}
             aria-describedby={

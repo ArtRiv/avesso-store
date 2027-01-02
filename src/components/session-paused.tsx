@@ -17,7 +17,7 @@ export function SessionPaused({ href }: { href: string }) {
         className="flex flex-1 flex-col items-start gap-6 px-6 py-16 md:px-12 lg:px-24"
       >
         <div role="status" className="flex flex-col gap-3">
-          <h1 className="text-h1">Um instante</h1>
+          <h1 className="text-h2 md:text-h1">Um instante</h1>
           <p className="text-body max-w-[560px] text-muted">
             Não conseguimos confirmar sua sessão agora. Você não precisa entrar
             de novo: tente outra vez em alguns segundos.

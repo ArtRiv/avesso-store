@@ -68,7 +68,7 @@ async function loadCart(): Promise<Cart> {
   }
 
   // A ApiError lançada por unwrap() em caso de falha (502/503) é capturada
-  // pelo boundary checkout/error.tsx, que redireciona para /sacola.
+  // pelo boundary checkout/error.tsx, que oferece tentar de novo.
   const cart = unwrap(await api.GET("/cart"));
 
   // Carrinho vazio — redireciona para /sacola, que exibe o estado vazio.

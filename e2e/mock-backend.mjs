@@ -583,10 +583,10 @@ const server = http.createServer(async (req, res) => {
       : sendJson(res, 503, { statusCode: 503, error: 'Service Unavailable', message: 'down' });
   }
 
-  // Esgota um tamanho que está na sacola
+  // Muda o estoque de um tamanho que está na sacola; sem número, esgota
   if (path === '/__sell-out' && method === 'POST') {
-    const { variantId } = await parseBody(req);
-    cart.items.find((i) => i.variantId === variantId).variant.stockQuantity = 0;
+    const { variantId, stockQuantity = 0 } = await parseBody(req);
+    cart.items.find((i) => i.variantId === variantId).variant.stockQuantity = stockQuantity;
     return sendJson(res, 200, cart);
   }
 

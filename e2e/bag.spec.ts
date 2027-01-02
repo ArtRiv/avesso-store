@@ -76,10 +76,17 @@ test("um token que a API recusa é renovado sem a página falhar", async ({
   await expect(page.getByRole("heading", { level: 1, name: "Finalizar pedido" })).toBeVisible();
 });
 
-test("no limite de unidades, o + para e a linha diz por quê", async ({ page }) => {
+test("no limite de unidades, o + para e a linha diz por quê", async ({
+  page,
+  request,
+}) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await bagWith(page, ["var-m"]);
   await page.request.patch("/api/cart/items/var-m", { data: { quantity: 999 } });
+  // Stock well past the limit, so that the limit is what stops the line.
+  await request.post("http://localhost:3099/__sell-out", {
+    data: { variantId: "var-m", stockQuantity: 5000 },
+  });
   await page.reload();
 
   await expect(page.getByRole("button", { name: "Aumentar a quantidade" })).toBeDisabled();

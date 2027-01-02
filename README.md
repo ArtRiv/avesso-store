@@ -49,6 +49,14 @@ pnpm build
 pnpm start
 ```
 
+## Limites por cliente
+
+A API limita entrada, cadastro, renovação de sessão, frete e pagamento por
+endereço. Como é o servidor da loja que a chama, configure `STOREFRONT_SECRET`
+com o mesmo valor nos dois lados (32 caracteres ou mais, sem prefixo
+`NEXT_PUBLIC_`) para que cada visitante tenha o seu limite. O endereço vem dos
+cabeçalhos que a Vercel escreve, e só é enviado lá.
+
 ## Fotos de produto
 
 A loja só carrega fotos dos hosts listados em `NEXT_PUBLIC_IMAGE_HOSTS`, no

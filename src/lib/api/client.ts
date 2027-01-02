@@ -4,6 +4,7 @@ import createClient from "openapi-fetch";
 
 import type { paths } from "./schema";
 import { ApiError, retryAfterFrom, type ErrorBody } from "./errors";
+import { identifyVisitor } from "./visitor";
 
 /**
  * The one typed client, built on the document `pnpm api:types` generates.
@@ -39,10 +40,13 @@ export const BRIEF_MS = 5_000;
 /** Signing in, creating an account, looking up a CEP: no token, no cache. */
 export const publicApi = createClient<paths>({
   baseUrl: API_URL,
-  fetch: fetchWithin(PATIENT_MS),
+  fetch: forVisitor(fetchWithin(PATIENT_MS)),
 });
 
-/** The public catalogue, which src/lib/catalog.ts reads through Next's cache. */
+/**
+ * The public catalogue, which src/lib/catalog.ts reads through Next's cache.
+ * Its answers are shared between visitors, so it never says who is asking.
+ */
 export const catalogApi = createClient<paths>({
   baseUrl: API_URL,
   fetch: fetchWithin(BRIEF_MS),
@@ -60,10 +64,19 @@ export const catalogApi = createClient<paths>({
 export function apiAs(accessToken: string, limitMs = PATIENT_MS) {
   return createClient<paths>({
     baseUrl: API_URL,
-    fetch: fetchWithin(limitMs),
+    fetch: forVisitor(fetchWithin(limitMs)),
     cache: "no-store",
     headers: { Authorization: `Bearer ${accessToken}` },
   });
+}
+
+/** For the clients that call on behalf of whoever sent this request. */
+function forVisitor(send: (request: Request) => Promise<Response>) {
+  return async (request: Request): Promise<Response> => {
+    await identifyVisitor(request);
+
+    return send(request);
+  };
 }
 
 /**

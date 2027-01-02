@@ -6,19 +6,7 @@ import type { components } from "./schema";
  * Todas as rotas de erro respondem no mesmo formato (ErrorResponse),
  * permitindo tratamento uniforme no storefront.
  */
-export type ErrorBody = Omit<ContractErrorBody, "code"> & {
-  code?: ContractErrorBody["code"] | PendingErrorCode;
-  /** ISO date. Goes with PAYMENT_GATEWAY_OFF, when the API knows it. */
-  retryAfter?: string;
-};
-
-type ContractErrorBody = components["schemas"]["ErrorResponse"];
-
-/**
- * Codes of `POST /orders/{id}/pay` that the contract file does not list yet.
- * Once `pnpm api:types` brings them, ErrorBody is ContractErrorBody again.
- */
-type PendingErrorCode = "PAYMENT_AWAITING_CONFIRMATION" | "PAYMENT_GATEWAY_OFF";
+export type ErrorBody = components["schemas"]["ErrorResponse"];
 
 export class ApiError extends Error {
   readonly status: number;

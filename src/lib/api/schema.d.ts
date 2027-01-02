@@ -1598,10 +1598,15 @@ export interface components {
              */
             error: string;
             /**
-             * @description Present only where the status alone is ambiguous. `PAYMENT_METHOD_UNAVAILABLE`: this store has no gateway for the payment method, so the buyer has to pick another one; retrying never helps. `BUYER_DOCUMENT_REQUIRED`: the payment method needs the CPF or CNPJ of the buyer; ask for it and send it as `buyerDocument`.
+             * @description Present only where the status alone is ambiguous. `PAYMENT_METHOD_UNAVAILABLE`: this store has no gateway for the payment method, so the buyer has to pick another one; retrying never helps. `BUYER_DOCUMENT_REQUIRED`: the payment method needs the CPF or CNPJ of the buyer; ask for it and send it as `buyerDocument`. `PAYMENT_AWAITING_CONFIRMATION`: the order was already paid at the provider and only the confirmation is late, so show it as being confirmed and never ask for another payment. `PAYMENT_GATEWAY_OFF`: the order has a payment that may still be made at a gateway this store no longer uses, so no other can be issued yet, by any method; see `retryAfter`.
              * @enum {string}
              */
-            code?: "PAYMENT_METHOD_UNAVAILABLE" | "BUYER_DOCUMENT_REQUIRED";
+            code?: "PAYMENT_METHOD_UNAVAILABLE" | "BUYER_DOCUMENT_REQUIRED" | "PAYMENT_AWAITING_CONFIRMATION" | "PAYMENT_GATEWAY_OFF";
+            /**
+             * Format: date-time
+             * @description Only with `PAYMENT_GATEWAY_OFF`, and only when it is known: from this moment on, another payment can be issued.
+             */
+            retryAfter?: string;
         };
         RegisterDto: {
             /**
@@ -2383,25 +2388,10 @@ export interface components {
              * @description When the shipping label was purchased from the carrier.
              */
             labelPurchasedAt?: string | null;
-            /**
-             * @description INTERNAL — the payment provider's checkout session id. No client should depend on it; see docs/known-issues.md.
-             * @example cs_test_…
-             */
-            paymentRef: string | null;
             /** @description Hosted checkout URL of the last session issued. Prefer the `payment` object. */
             paymentUrl: string | null;
             /** Format: date-time */
             paymentExpiresAt: string | null;
-            /**
-             * @description INTERNAL — the provider's payment intent id. See docs/known-issues.md.
-             * @example pi_test_…
-             */
-            paymentIntentRef: string | null;
-            /**
-             * @description INTERNAL — the provider's refund id. See docs/known-issues.md.
-             * @example re_test_…
-             */
-            refundRef: string | null;
             /** Format: date-time */
             refundedAt: string | null;
             /**
@@ -2538,25 +2528,10 @@ export interface components {
              * @description When the shipping label was purchased from the carrier.
              */
             labelPurchasedAt?: string | null;
-            /**
-             * @description INTERNAL — the payment provider's checkout session id. No client should depend on it; see docs/known-issues.md.
-             * @example cs_test_…
-             */
-            paymentRef: string | null;
             /** @description Hosted checkout URL of the last session issued. Prefer the `payment` object. */
             paymentUrl: string | null;
             /** Format: date-time */
             paymentExpiresAt: string | null;
-            /**
-             * @description INTERNAL — the provider's payment intent id. See docs/known-issues.md.
-             * @example pi_test_…
-             */
-            paymentIntentRef: string | null;
-            /**
-             * @description INTERNAL — the provider's refund id. See docs/known-issues.md.
-             * @example re_test_…
-             */
-            refundRef: string | null;
             /** Format: date-time */
             refundedAt: string | null;
             /**
@@ -5068,7 +5043,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description The order is not CREATED (already paid, cancelled, refunded), the provider reports its session as already completed, or other payment requests for the order kept getting in first. */
+            /** @description The order is not CREATED (already paid, cancelled, refunded), the provider reports its session as already completed (`code: PAYMENT_AWAITING_CONFIRMATION`), its session may still be paid at a gateway this store switched off (`code: PAYMENT_GATEWAY_OFF`, with `retryAfter` when known), or other payment requests for the order kept getting in first. */
             409: {
                 headers: {
                     [name: string]: unknown;

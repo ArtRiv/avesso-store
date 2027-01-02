@@ -155,6 +155,7 @@ export function OrderView({
   const [checking, setChecking] = useState(false);
 
   const paid = order.status === "PAID";
+
   /**
    * An order the customer may have to pay from here.
    *

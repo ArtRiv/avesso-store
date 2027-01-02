@@ -444,3 +444,17 @@ test("a busca do catálogo para em 200 caracteres", async ({ page }) => {
   await expect(field).toHaveAttribute("maxlength", "200");
   await expect(field).toHaveValue("a".repeat(200));
 });
+
+test("um endereço que não existe tem uma página da loja", async ({ page }) => {
+  for (const path of ["/nada", "/produto/nao-existe"]) {
+    const response = await page.goto(path);
+
+    expect(response?.status(), path).toBe(404);
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Página não encontrada" }),
+    ).toBeVisible();
+  }
+
+  await page.getByRole("main").getByRole("link", { name: "Ver o catálogo" }).click();
+  await page.waitForURL(/\/catalogo/);
+});

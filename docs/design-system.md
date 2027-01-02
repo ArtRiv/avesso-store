@@ -237,6 +237,14 @@ O canvas traz ainda a linha "Os outros dois itens seguem reservados apenas
 até o pagamento." **Ela não vai para o código** — contradiz o artboard 06 e
 o backend. Ver §8.
 
+### Telas estreitas
+
+O canvas só desenha 1440px. Abaixo disso:
+
+- Padding lateral: 24px, 48px a partir de 768px, 96px a partir de 1024px.
+- O h1 de página usa o papel `h2` no celular e volta a `h1` em 768px; o h2 de
+  seção faz o mesmo com `h3` e `h2`.
+
 ---
 
 ## 4. Imagens
@@ -308,6 +316,10 @@ Bandeiras: Visa · Mastercard · Elo · Pix · Boleto
   não carregaram`, a promessa de que a página tenta de novo sozinha, a barra de
   espera durante a tentativa e um botão secundário `Tentar de novo`. O resto da
   página continua de pé.
+- Uma tela que não carregou diz qual foi e dá dois caminhos: `Tentar de novo` e
+  uma saída. Ela nunca sai da página sozinha.
+- `404` é `Página não encontrada`, sem dizer se a coisa não existe ou se é de
+  outra pessoa.
 
 ## 7. Proibido
 

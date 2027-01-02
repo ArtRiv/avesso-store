@@ -6,6 +6,7 @@ import { SiteHeader } from "@/components/site-header";
 import { unwrap } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
 import { SessionPaused } from "@/components/session-paused";
+import { readAsCustomer } from "@/lib/auth/page-read";
 import { customerApi, sessionPaused } from "@/lib/auth/session";
 import { formatOrderRef } from "@/lib/format";
 import { paymentMethodsOrNull } from "@/lib/payment-methods";
@@ -41,7 +42,13 @@ export default async function OrderPage(props: PageProps<"/pedido/[id]">) {
     return <SessionPaused href={`/pedido/${id}`} />;
   }
 
-  const order = await loadOrder(id);
+  // Where to come back to, with what the page was told by the address.
+  const order = await loadOrder(
+    id,
+    pagamento === "cancelado"
+      ? `/pedido/${id}?pagamento=cancelado`
+      : `/pedido/${id}`,
+  );
   const paymentMethods =
     order.status === "CREATED" ? await paymentMethodsOrNull() : null;
 
@@ -74,7 +81,7 @@ export default async function OrderPage(props: PageProps<"/pedido/[id]">) {
  * while React renders, so wrapping the markup in one would only look like
  * error handling.
  */
-async function loadOrder(id: string): Promise<Order> {
+async function loadOrder(id: string, returnTo: string): Promise<Order> {
   const api = await customerApi();
 
   if (!api) {
@@ -82,7 +89,9 @@ async function loadOrder(id: string): Promise<Order> {
   }
 
   try {
-    return unwrap(await api.GET("/orders/{id}", { params: { path: { id } } }));
+    return await readAsCustomer(returnTo, async () =>
+      unwrap(await api.GET("/orders/{id}", { params: { path: { id } } })),
+    );
   } catch (error) {
     // 404 is "gone, or not yours" — the backend answers someone else's order
     // exactly as it answers one that never existed, so that guessing ids

@@ -7,6 +7,7 @@ import {
   PAUSE_COOKIE,
   PROFILE_COOKIE,
   REFRESH_COOKIE,
+  RENEWED_COOKIE,
   SESSION_COOKIE,
 } from "./cookie-names";
 
@@ -25,8 +26,14 @@ export {
   SESSION_COOKIE,
 };
 
-/** The access token's own lifetime, from the backend contract. */
+/** For a token that does not say how long it lasts. */
 const ACCESS_MAX_AGE = 15 * 60;
+
+/** The cookie goes first, so that the token is not sent as it runs out. */
+const EXPIRY_MARGIN = 10;
+
+/** Shorter than this and every page would start with a renewal. */
+const MIN_ACCESS_MAX_AGE = 30;
 
 /** The refresh token is valid for 7 days and single-use within that. */
 const REFRESH_MAX_AGE = 7 * 24 * 60 * 60;
@@ -92,6 +99,45 @@ export function pauseRenewal(store: CookieStore): void {
   });
 }
 
+/** Holds for a moment the fact that this navigation was just renewed. */
+export function noteRenewal(store: CookieStore): void {
+  store.set(RENEWED_COOKIE, "1", {
+    httpOnly: true,
+    sameSite: "lax",
+    secure,
+    path: "/",
+    maxAge: PAUSE_MAX_AGE,
+  });
+}
+
+/** Drops a token no page can use, and keeps the session that renews it. */
+export function dropAccessToken(store: CookieStore): void {
+  store.delete({ name: ACCESS_COOKIE, path: "/" });
+}
+
+/**
+ * Seconds until the token expires, read from the token itself. Between its two
+ * claims where it has both, so that this server's clock does not matter. Not
+ * verified: the API does that, and this only times a cookie.
+ */
+function accessMaxAge(token: string): number {
+  try {
+    const { exp, iat } = JSON.parse(
+      Buffer.from(token.split(".")[1] ?? "", "base64url").toString("utf8"),
+    ) as { exp?: unknown; iat?: unknown };
+
+    if (typeof exp === "number") {
+      const from = typeof iat === "number" ? iat : Date.now() / 1000;
+
+      return Math.max(Math.floor(exp - from) - EXPIRY_MARGIN, MIN_ACCESS_MAX_AGE);
+    }
+  } catch {
+    // Not a token that can be read.
+  }
+
+  return ACCESS_MAX_AGE;
+}
+
 /**
  * Writes the pair, plus a marker.
  *
@@ -122,7 +168,7 @@ export function setSession(
     sameSite: "lax",
     secure,
     path: "/",
-    maxAge: ACCESS_MAX_AGE,
+    maxAge: accessMaxAge(pair.accessToken),
   });
 
   store.set(REFRESH_COOKIE, pair.refreshToken, {
@@ -166,6 +212,7 @@ export function clearSession(store: CookieStore): void {
   store.delete({ name: SESSION_COOKIE, path: "/" });
   store.delete({ name: PROFILE_COOKIE, path: "/" });
   store.delete({ name: PAUSE_COOKIE, path: "/" });
+  store.delete({ name: RENEWED_COOKIE, path: "/" });
 }
 
 export function readAccessToken(store: CookieStore): string | null {

@@ -121,7 +121,7 @@ export interface paths {
         put?: never;
         /**
          * Sign in with e-mail and password
-         * @description Requires a verified address. A wrong e-mail and a wrong password produce the identical 401 — the response never reveals which half was wrong, nor whether the account exists, nor that an account is Google-only and has no password at all.
+         * @description Requires a verified address. A wrong e-mail and a wrong password produce the identical 401 — the response never reveals which half was wrong, nor whether the account exists, nor that an account is Google-only and has no password at all. With the right password, an address not verified yet answers 403 with `code: EMAIL_NOT_VERIFIED`.
          *
          *     The rate limit applies per IP **and** per account: limiting only by IP hands an attacker with a proxy pool a fresh budget per address while punishing an office behind one NAT.
          */
@@ -842,6 +842,8 @@ export interface paths {
          * @description `CREATED → CANCELLED`, returning every item to stock. A customer may cancel their own; `orders.cancel` reaches anyone's.
          *
          *     Only a CREATED order can be cancelled. A PAID one is a 409 — giving money back is a different event with its own route and its own permission (POST /orders/{id}/refund). SHIPPED and DELIVERED are never cancellable.
+         *
+         *     When the order has a payment session, the provider is asked about it first. If it was already paid the answer is 409 and nothing changes: only the confirmation is late. If the provider does not answer, the order is cancelled.
          *
          *     Note the two failure codes: a caller who cannot **see** the order gets 404, while one who can see it but may not cancel it gets 403.
          */
@@ -1598,10 +1600,10 @@ export interface components {
              */
             error: string;
             /**
-             * @description Present only where the status alone is ambiguous. `PAYMENT_METHOD_UNAVAILABLE`: this store has no gateway for the payment method, so the buyer has to pick another one; retrying never helps. `BUYER_DOCUMENT_REQUIRED`: the payment method needs the CPF or CNPJ of the buyer; ask for it and send it as `buyerDocument`. `PAYMENT_AWAITING_CONFIRMATION`: the order was already paid at the provider and only the confirmation is late, so show it as being confirmed and never ask for another payment. `PAYMENT_GATEWAY_OFF`: the order has a payment that may still be made at a gateway this store no longer uses, so no other can be issued yet, by any method; see `retryAfter`.
+             * @description Present only where the status alone is ambiguous. `PAYMENT_METHOD_UNAVAILABLE`: this store has no gateway for the payment method, so the buyer has to pick another one; retrying never helps. `BUYER_DOCUMENT_REQUIRED`: the payment method needs the CPF or CNPJ of the buyer; ask for it and send it as `buyerDocument`. `PAYMENT_AWAITING_CONFIRMATION`: the order was already paid at the provider and only the confirmation is late, so show it as being confirmed and never ask for another payment; it cannot be cancelled either. `PAYMENT_GATEWAY_OFF`: the order has a payment that may still be made at a gateway this store no longer uses, so no other can be issued yet, by any method; see `retryAfter`. `EMAIL_NOT_VERIFIED`: the password is right but the address was never confirmed; offer to resend the verification e-mail.
              * @enum {string}
              */
-            code?: "PAYMENT_METHOD_UNAVAILABLE" | "BUYER_DOCUMENT_REQUIRED" | "PAYMENT_AWAITING_CONFIRMATION" | "PAYMENT_GATEWAY_OFF";
+            code?: "PAYMENT_METHOD_UNAVAILABLE" | "BUYER_DOCUMENT_REQUIRED" | "PAYMENT_AWAITING_CONFIRMATION" | "PAYMENT_GATEWAY_OFF" | "EMAIL_NOT_VERIFIED";
             /**
              * Format: date-time
              * @description Only with `PAYMENT_GATEWAY_OFF`, and only when it is known: from this moment on, another payment can be issued.
@@ -3174,8 +3176,17 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Wrong credentials, or the address has not been verified yet. The message does not distinguish the cases. */
+            /** @description Wrong credentials. The message does not say which half was wrong. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The password is right, but the address has not been verified yet (`code: EMAIL_NOT_VERIFIED`). */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5163,9 +5174,20 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description The order is not CREATED. PAID orders are refunded, not cancelled; SHIPPED and DELIVERED are final. */
+            /** @description The order is not CREATED (PAID orders are refunded, not cancelled; SHIPPED and DELIVERED are final), or the provider reports its session as already completed (`code: PAYMENT_AWAITING_CONFIRMATION`). */
             409: {
                 headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limit exceeded — this route allows 30 requests per minute. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {

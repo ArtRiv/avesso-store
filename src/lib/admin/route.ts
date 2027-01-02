@@ -4,12 +4,24 @@ import { NextResponse } from "next/server";
 
 import { apiAs } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
-import { errorResponse, type StatusCopy } from "@/lib/auth/api-response";
+import {
+  errorResponse,
+  type CodeCopy,
+  type StatusCopy,
+} from "@/lib/auth/api-response";
 import { customerApi } from "@/lib/auth/session";
 
 import { adminAccess } from "./session";
 
 type AdminApi = ReturnType<typeof apiAs>;
+
+const NOT_ALLOWED = "Esta conta não tem permissão para esta operação.";
+
+/** The refusals that read differently to staff than to the customer. */
+const STAFF_COPY: CodeCopy = {
+  PAYMENT_AWAITING_CONFIRMATION:
+    "O pagamento deste pedido já foi feito e falta só a confirmação. O pedido não foi alterado. Se demorar, confira no painel do provedor.",
+};
 
 /**
  * The half every panel route handler shares.
@@ -47,10 +59,7 @@ export async function withAdminApi<T>(
   }
 
   if (access === "denied") {
-    return NextResponse.json(
-      { error: "Esta conta não tem permissão para esta operação." },
-      { status: 403 },
-    );
+    return NextResponse.json({ error: NOT_ALLOWED }, { status: 403 });
   }
 
   if (access === "busy") {
@@ -87,10 +96,23 @@ export function serviceBusy(): NextResponse {
   );
 }
 
+/** A route names its own 403 only when it can say more than `NOT_ALLOWED`. */
 export function refusal(error: unknown, copy: StatusCopy): NextResponse {
   return error instanceof ApiError && error.isUnauthorized
     ? sessionExpired()
-    : errorResponse(error, copy);
+    : errorResponse(error, { 403: NOT_ALLOWED, ...copy }, STAFF_COPY);
+}
+
+/** The same words, for a route that answers with a redirect. */
+export async function refusalText(
+  error: unknown,
+  copy: StatusCopy,
+): Promise<string> {
+  const { error: text } = (await refusal(error, copy).json()) as {
+    error: string;
+  };
+
+  return text;
 }
 
 /**

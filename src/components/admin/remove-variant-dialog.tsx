@@ -71,7 +71,8 @@ export function RemoveVariantDialog({
     | { ok: false; reason: "blocked" }
     | { ok: false; reason: "error"; message: string }
   >;
-  onRename: () => void;
+  /** Left out when the account cannot rename. */
+  onRename?: () => void;
   onArchive?: () => void;
 }) {
   const [stage, setStage] = useState<Stage>({ kind: "confirm" });
@@ -138,10 +139,14 @@ export function RemoveVariantDialog({
               onClose={() => {
                 onOpenChange(false);
               }}
-              onRename={() => {
-                onOpenChange(false);
-                onRename();
-              }}
+              onRename={
+                onRename
+                  ? () => {
+                      onOpenChange(false);
+                      onRename();
+                    }
+                  : undefined
+              }
               onArchive={
                 onArchive
                   ? () => {
@@ -284,7 +289,7 @@ function Blocked({
   label: string;
   isLast: boolean;
   onClose: () => void;
-  onRename: () => void;
+  onRename?: () => void;
   onArchive?: () => void;
 }) {
   return (
@@ -309,7 +314,13 @@ function Blocked({
             </>
           ) : (
             <>
-              <strong>Arquivar o tamanho</strong> tira a variante da vitrine e do checkout com segurança, mantendo o histórico de pedidos. Ou <strong>renomear</strong> caso deseje reutilizá-la.
+              <strong>Arquivar o tamanho</strong> tira a variante da vitrine e do checkout com segurança, mantendo o histórico de pedidos.
+              {onRename ? (
+                <>
+                  {" "}
+                  Ou <strong>renomear</strong> caso deseje reutilizá-la.
+                </>
+              ) : null}
             </>
           )}
         </p>
@@ -321,9 +332,11 @@ function Blocked({
         </Button>
         {isLast ? null : (
           <>
-            <Button variant="secondary" size="admin-lg" onClick={onRename}>
-              Renomear
-            </Button>
+            {onRename ? (
+              <Button variant="secondary" size="admin-lg" onClick={onRename}>
+                Renomear
+              </Button>
+            ) : null}
             {onArchive ? (
               <Button variant="danger" size="admin-lg" onClick={onArchive}>
                 Arquivar tamanho

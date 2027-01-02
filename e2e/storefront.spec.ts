@@ -500,3 +500,15 @@ test("no celular, os filtros ficam atrás de um botão que diz o que está escol
   await expect(button).toBeFocused();
   await expect(camisetas).toBeHidden();
 });
+
+test("entrar com e-mail não confirmado oferece um novo link", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/entrar");
+  await page.fill("#signin-email", "novo@avesso.test");
+  await page.fill("#signin-password", "correct horse battery staple");
+  await page.getByRole("button", { name: "Entrar" }).click();
+
+  await expect(page.getByText("O e-mail ainda não foi confirmado.")).toBeVisible();
+  await page.getByRole("button", { name: "Reenviar link" }).click();
+  await expect(page.getByText(/o novo link de confirmação chega/)).toBeVisible();
+});

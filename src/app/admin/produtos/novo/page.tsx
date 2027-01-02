@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
-import { Crumb } from "@/components/admin/page-parts";
-import { requireAdminApi } from "@/lib/admin/session";
+import { Crumb, PageHeader } from "@/components/admin/page-parts";
+import { panelPermissions, requireAdminApi } from "@/lib/admin/session";
 import { unwrap } from "@/lib/api/client";
 
 import { NewProductForm } from "./new-product-form";
@@ -22,6 +22,17 @@ export const metadata: Metadata = { title: "Novo produto" };
  */
 export default async function NewProductPage() {
   const api = await requireAdminApi("/admin/produtos");
+
+  if (!(await panelPermissions()).includes("products.create")) {
+    return (
+      <>
+        <Crumb href="/admin/produtos" label="Produtos" />
+        <PageHeader title="Novo produto" />
+        <p className="text-small text-muted">Esta conta não cadastra peças.</p>
+      </>
+    );
+  }
+
   const categories = unwrap(await api.GET("/categories"));
 
   return (

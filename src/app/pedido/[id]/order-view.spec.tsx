@@ -440,3 +440,258 @@ describe("where the order is", () => {
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(heading);
   });
 });
+
+describe("a cancelled order, opened again", () => {
+  const cancelled: Order = {
+    ...mockPixOrder,
+    status: "CANCELLED",
+    cancelledAt: "2027-01-02T12:00:00.000Z",
+  };
+  const note = () => screen.queryByText(/Não há pagamento registrado neste pedido/);
+  const show = (order: Order) =>
+    render(<OrderView initialOrder={order} cancelledAtProvider={false} paymentMethods={null} />);
+
+  it.each([
+    ["PIX", cancelled],
+    ["card", { ...cancelled, paymentMethod: "CREDIT_CARD", pixPayload: null }],
+  ] as const)("says where to write when no payment was recorded (%s)", (_, order) => {
+    show(order);
+
+    expect(note()).toHaveTextContent(/Se você chegou a pagar, escreva para .+@.+\.$/);
+    expect(screen.getByRole("link", { name: /@/ })).toHaveAttribute(
+      "href",
+      expect.stringMatching(/^mailto:/),
+    );
+  });
+
+  it.each([
+    ["refunded", { ...cancelled, status: "REFUNDED", refundedAt: "2027-01-02T12:00:00.000Z" }],
+    ["cancelled, with the money given back", { ...cancelled, refundedAt: "2027-01-02T12:00:00.000Z" }],
+    ["cancelled, with a recorded payment", { ...cancelled, paidAt: "2027-01-02T11:00:00.000Z" }],
+    ["still open", mockPixOrder],
+  ] as const)("does not when it is %s", (_, order) => {
+    show(order);
+
+    expect(note()).toBeNull();
+  });
+});
+
+describe("cancelling an unpaid order", () => {
+  const unpaid: Order = {
+    ...mockPixOrder,
+    paymentMethod: "CREDIT_CARD",
+    pixPayload: null,
+    pixQrCode: null,
+  };
+  const open = () => screen.getByRole("button", { name: "Cancelar pedido" });
+
+  afterEach(() => vi.restoreAllMocks());
+
+  /** The order view, and what this app's routes answer it, in order. */
+  function view(order: Order, ...answers: (Response | Error)[]) {
+    const fetchMock = vi.fn();
+    answers.forEach((answer) =>
+      answer instanceof Error
+        ? fetchMock.mockRejectedValueOnce(answer)
+        : fetchMock.mockResolvedValueOnce(answer),
+    );
+    global.fetch = fetchMock as unknown as typeof fetch;
+    render(
+      <OrderView initialOrder={order} cancelledAtProvider={false} paymentMethods={methods} />,
+    );
+
+    return fetchMock;
+  }
+
+  async function confirmCancel() {
+    const user = userEvent.setup();
+
+    await user.click(open());
+    await user.click(screen.getByRole("button", { name: "Sim, cancelar" }));
+  }
+
+  const heading = () => screen.getByRole("heading", { level: 1 });
+
+  it("asks first, and goes back without calling anything", async () => {
+    const user = userEvent.setup();
+    const fetchMock = view(unpaid);
+
+    await user.click(open());
+    expect(screen.getByRole("group", { name: /Cancelar este pedido/ })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Manter pedido" }));
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(open()).toHaveFocus();
+  });
+
+  it("cancels, and says so", async () => {
+    const fetchMock = view(unpaid, Response.json({ ...unpaid, status: "CANCELLED" }));
+
+    await confirmCancel();
+
+    expect(fetchMock).toHaveBeenCalledWith("/api/orders/order-pix-1/cancel", { method: "POST" });
+    await waitFor(() => expect(heading()).toHaveTextContent("Pedido cancelado"));
+    expect(heading()).toHaveFocus();
+    expect(screen.queryByRole("button", { name: "Cancelar pedido" })).toBeNull();
+    expect(screen.getByText(/Se você chegou a pagar/)).toBeInTheDocument();
+  });
+
+  it("does not promise that nothing was charged when a payment was possible", async () => {
+    view(mockPixOrder, Response.json({ ...mockPixOrder, status: "CANCELLED" }));
+
+    const user = userEvent.setup();
+    await user.click(open());
+    expect(screen.getByRole("group", { name: /Cancelar este pedido/ })).toHaveTextContent(
+      "Se você já pagou, não cancele",
+    );
+    await user.click(screen.getByRole("button", { name: "Sim, cancelar" }));
+
+    expect(await screen.findByText(/Se você chegou a pagar/)).toBeInTheDocument();
+    expect(screen.queryByText(/Nada foi cobrado/)).toBeNull();
+  });
+
+  it("reads the order again when it was paid meanwhile", async () => {
+    view(
+      unpaid,
+      Response.json({ error: "x" }, { status: 409 }),
+      Response.json({ ...unpaid, status: "PAID" }),
+    );
+
+    await confirmCancel();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "já foi pago, e por isso não foi cancelado",
+    );
+    expect(screen.getAllByText("Pago").length).toBeGreaterThan(0);
+    expect(screen.queryByRole("button", { name: "Cancelar pedido" })).toBeNull();
+  });
+
+  describe("when the payment was made and only its confirmation is late", () => {
+    const awaiting = () =>
+      Response.json(
+        { error: "O pagamento já foi feito.", code: "PAYMENT_AWAITING_CONFIRMATION" },
+        { status: 409 },
+      );
+
+    it.each([
+      ["unpaid", unpaid],
+      ["sent to the gateway", { ...unpaid, paymentUrl: "https://gateway.test/1" }],
+      ["PIX", mockPixOrder],
+    ])("shows it as being confirmed (%s)", async (_, order) => {
+      view(order, awaiting());
+
+      await confirmCancel();
+
+      expect(await screen.findByText("O pagamento já foi feito.")).toHaveFocus();
+      expect(screen.getByText("Confirmando o pagamento")).toBeInTheDocument();
+      expect(screen.getByRole("progressbar")).toBeInTheDocument();
+      expect(screen.queryByRole("alert")).toBeNull();
+      // Nothing left to pay with, and nothing left to cancel with.
+      expect(screen.queryAllByRole("button")).toEqual([]);
+      expect(screen.queryByText("Pagamento via PIX")).toBeNull();
+    });
+
+    it("says who to write to once it stops looking for the confirmation", async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+
+      try {
+        const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+        view(unpaid);
+        global.fetch = vi.fn((url: string) =>
+          Promise.resolve(url.endsWith("/cancel") ? awaiting() : Response.json(unpaid)),
+        ) as unknown as typeof fetch;
+
+        await user.click(open());
+        await user.click(screen.getByRole("button", { name: "Sim, cancelar" }));
+        await screen.findByText("O pagamento já foi feito.");
+        expect(screen.queryByText(/Se a confirmação demorar/)).toBeNull();
+
+        await act(() => vi.advanceTimersByTimeAsync(75_000));
+
+        expect(screen.getByText(/Se a confirmação demorar/)).toBeInTheDocument();
+        expect(screen.queryByRole("progressbar")).toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("looks for the confirmation again after it had stopped", async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+
+      try {
+        const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+        let found: Order = unpaid;
+        view(unpaid);
+        global.fetch = vi.fn((url: string) =>
+          Promise.resolve(url.endsWith("/cancel") ? awaiting() : Response.json(found)),
+        ) as unknown as typeof fetch;
+        await act(() => vi.advanceTimersByTimeAsync(75_000));
+
+        await user.click(open());
+        await user.click(screen.getByRole("button", { name: "Sim, cancelar" }));
+        await screen.findByText("O pagamento já foi feito.");
+
+        found = { ...unpaid, status: "PAID", paidAt: new Date().toISOString() };
+        await act(() => vi.advanceTimersByTimeAsync(3_000));
+
+        expect(screen.queryByText("O pagamento já foi feito.")).toBeNull();
+        expect(screen.getByText(/Entrega estimada/)).toBeInTheDocument();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+  });
+
+  it("gives the reason of any other refusal, and keeps the order", async () => {
+    view(
+      unpaid,
+      Response.json({ error: "Este pedido não pode mais ser cancelado." }, { status: 409 }),
+      Response.json(unpaid),
+    );
+
+    await confirmCancel();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Este pedido não pode mais ser cancelado.",
+    );
+    expect(open()).toBeEnabled();
+  });
+
+  it("says the API is busy and keeps the order", async () => {
+    view(
+      unpaid,
+      Response.json({ error: "Muitas tentativas." }, { status: 429, headers: { "retry-after": "30" } }),
+    );
+
+    await confirmCancel();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Muitas tentativas. Tente de novo em 30 segundos.",
+    );
+    expect(open()).toBeInTheDocument();
+  });
+
+  it("looks at the order when no answer came, and believes it", async () => {
+    view(unpaid, new TypeError("offline"), Response.json({ ...unpaid, status: "CANCELLED" }));
+
+    await confirmCancel();
+
+    await waitFor(() => expect(heading()).toHaveTextContent("Pedido cancelado"));
+  });
+
+  it("does not claim either way when the order cannot be read", async () => {
+    view(unpaid, new TypeError("offline"), new TypeError("offline"));
+
+    await confirmCancel();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Não conseguimos confirmar o cancelamento",
+    );
+  });
+
+  it.each(["PAID", "SHIPPED", "CANCELLED"] as const)("is not offered when %s", (status) => {
+    view({ ...unpaid, status });
+
+    expect(screen.queryByRole("button", { name: "Cancelar pedido" })).toBeNull();
+  });
+});

@@ -29,15 +29,23 @@ type ProductStatus = Product["status"];
  * of its operations is a separate route with its own refusals, and a size
  * removal that rode along with a price change would be a destructive act
  * hidden inside a routine one.
+ *
+ * Without `products.update` the same screen only reads: the values are text,
+ * and nothing on it looks like a field.
  */
 export function ProductEditor({
   product: initial,
   categories,
+  permissions,
 }: {
   product: Product;
   categories: Category[];
+  /** What this account may do. The API is still the one that decides. */
+  permissions: readonly string[];
 }) {
   const router = useRouter();
+  const canEdit = permissions.includes("products.update");
+  const canArchive = permissions.includes("products.delete");
   const [product, setProduct] = useState(initial);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -79,34 +87,35 @@ export function ProductEditor({
       return;
     }
 
+    await send({
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        name: form.name.trim(),
+        slug: form.slug.trim(),
+        status: form.status,
+        priceCents,
+        description: form.description.trim(),
+        // Present replaces the whole set, which is what the card's copy
+        // says out loud. Absent would leave the associations alone — and
+        // that is not what unchecking a category means.
+        categoryIds: form.categoryIds,
+        // Same rule as categories — present replaces the whole list, which is
+        // what removing a photo has to mean.
+        imageUrls: form.imageUrls,
+        ...(weightFrom(form.weight) === null
+          ? {}
+          : { weightGrams: weightFrom(form.weight) }),
+      }),
+    });
+  }
+
+  async function send(init: RequestInit) {
     setSaving(true);
     setError(null);
 
     try {
-      const response = await apiFetch(
-        `/api/admin/products/${product.id}`,
-        {
-          method: "PATCH",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({
-            name: form.name.trim(),
-            slug: form.slug.trim(),
-            status: form.status,
-            priceCents,
-            description: form.description.trim(),
-            // Present replaces the whole set, which is what the card's copy
-            // says out loud. Absent would leave the associations alone — and
-            // that is not what unchecking a category means.
-            categoryIds: form.categoryIds,
-            // Same rule as categories — present replaces the whole list, which is
-            // what removing a photo has to mean.
-            imageUrls: form.imageUrls,
-            ...(weightFrom(form.weight) === null
-              ? {}
-              : { weightGrams: weightFrom(form.weight) }),
-          }),
-        },
-      );
+      const response = await apiFetch(`/api/admin/products/${product.id}`, init);
 
       if (!response.ok) {
         setError(await problemMessage(response));
@@ -140,19 +149,31 @@ export function ProductEditor({
           </>
         }
       >
-        <Button
-          variant="secondary"
-          size="admin"
-          disabled={product.status === "ARCHIVED"}
-          onClick={() => {
-            setForm((current) => ({ ...current, status: "ARCHIVED" }));
-          }}
-        >
-          Arquivar
-        </Button>
-        <Button size="admin" disabled={!dirty || saving} onClick={save}>
-          {saving ? "Salvando" : "Salvar"}
-        </Button>
+        {canEdit || canArchive ? (
+          <Button
+            variant="secondary"
+            size="admin"
+            disabled={product.status === "ARCHIVED" || saving}
+            onClick={() => {
+              if (canEdit) {
+                setForm((current) => ({ ...current, status: "ARCHIVED" }));
+                return;
+              }
+
+              // No save button to confirm with, and no way back from here.
+              if (confirm("Arquivar esta peça? Ela sai da loja.")) {
+                void send({ method: "DELETE" });
+              }
+            }}
+          >
+            Arquivar
+          </Button>
+        ) : null}
+        {canEdit ? (
+          <Button size="admin" disabled={!dirty || saving} onClick={save}>
+            {saving ? "Salvando" : "Salvar"}
+          </Button>
+        ) : null}
       </PageHeader>
 
       {error ? (
@@ -166,89 +187,94 @@ export function ProductEditor({
 
       <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-3">
         <div className="flex min-w-0 flex-col gap-6 xl:col-span-2">
-          <Card title="Dados">
-            <Field id="name" label="Nome">
-              <Input
-                id="name"
-                inputSize="admin"
-                value={form.name}
-                onChange={(event) => {
-                  setForm({ ...form, name: event.target.value });
-                }}
-              />
-            </Field>
-
-            <div className="grid gap-4 md:grid-cols-2">
-              <Field id="slug" label="Slug">
+          {canEdit ? (
+            <Card title="Dados">
+              <Field id="name" label="Nome">
                 <Input
-                  id="slug"
+                  id="name"
                   inputSize="admin"
-                  className="font-mono text-[14px]"
-                  value={form.slug}
+                  value={form.name}
                   onChange={(event) => {
-                    setForm({ ...form, slug: event.target.value });
+                    setForm({ ...form, name: event.target.value });
                   }}
                 />
               </Field>
-              <Field id="status" label="Status">
-                <StatusSelect
-                  id="status"
-                  value={form.status}
-                  onChange={(status) => {
-                    setForm({ ...form, status });
-                  }}
-                />
-              </Field>
-            </div>
 
-            <div className="grid grid-cols-2 gap-4">
-              <Field id="price" label="Preço">
-                <Input
-                  id="price"
-                  inputSize="admin"
-                  inputMode="decimal"
-                  className="font-mono tabular-nums"
-                  value={form.price}
-                  onChange={(event) => {
-                    setForm({ ...form, price: event.target.value });
-                  }}
-                />
-              </Field>
-              <Field
-                id="weight"
-                label="Peso (g)"
-                hint="Vazio faz o frete cair num padrão que a loja paga quando o chute é baixo."
-              >
-                <Input
+              <div className="grid gap-4 md:grid-cols-2">
+                <Field id="slug" label="Slug">
+                  <Input
+                    id="slug"
+                    inputSize="admin"
+                    className="font-mono text-[14px]"
+                    value={form.slug}
+                    onChange={(event) => {
+                      setForm({ ...form, slug: event.target.value });
+                    }}
+                  />
+                </Field>
+                <Field id="status" label="Status">
+                  <StatusSelect
+                    id="status"
+                    value={form.status}
+                    onChange={(status) => {
+                      setForm({ ...form, status });
+                    }}
+                  />
+                </Field>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <Field id="price" label="Preço">
+                  <Input
+                    id="price"
+                    inputSize="admin"
+                    inputMode="decimal"
+                    className="font-mono tabular-nums"
+                    value={form.price}
+                    onChange={(event) => {
+                      setForm({ ...form, price: event.target.value });
+                    }}
+                  />
+                </Field>
+                <Field
                   id="weight"
-                  inputSize="admin"
-                  inputMode="numeric"
-                  className="font-mono tabular-nums"
-                  value={form.weight}
+                  label="Peso (g)"
+                  hint="Vazio faz o frete cair num padrão que a loja paga quando o chute é baixo."
+                >
+                  <Input
+                    id="weight"
+                    inputSize="admin"
+                    inputMode="numeric"
+                    className="font-mono tabular-nums"
+                    value={form.weight}
+                    onChange={(event) => {
+                      setForm({ ...form, weight: event.target.value });
+                    }}
+                  />
+                </Field>
+              </div>
+
+              <Field id="description" label="Descrição">
+                <textarea
+                  id="description"
+                  rows={4}
+                  value={form.description}
                   onChange={(event) => {
-                    setForm({ ...form, weight: event.target.value });
+                    setForm({ ...form, description: event.target.value });
                   }}
+                  className="min-h-24 w-full rounded-[2px] border border-hairline bg-paper p-3.5 text-[15px] leading-relaxed focus-visible:border-ink focus-visible:-outline-offset-2"
                 />
               </Field>
-            </div>
-
-            <Field id="description" label="Descrição">
-              <textarea
-                id="description"
-                rows={4}
-                value={form.description}
-                onChange={(event) => {
-                  setForm({ ...form, description: event.target.value });
-                }}
-                className="min-h-24 w-full rounded-[2px] border border-hairline bg-paper p-3.5 text-[15px] leading-relaxed focus-visible:border-ink focus-visible:-outline-offset-2"
-              />
-            </Field>
-          </Card>
+            </Card>
+          ) : (
+            <Facts product={product} />
+          )}
 
           <VariantPanel
             productId={product.id}
             variants={product.variants}
             totalStock={product.stockQuantity}
+            permissions={permissions}
             onProductChange={(next) => {
               setProduct(next);
               router.refresh();
@@ -260,42 +286,65 @@ export function ProductEditor({
           <Card title="Imagens">
             <ImageUrls
               urls={form.imageUrls}
-              onChange={(imageUrls) => {
-                setForm({ ...form, imageUrls });
-              }}
+              onChange={
+                canEdit
+                  ? (imageUrls) => {
+                      setForm({ ...form, imageUrls });
+                    }
+                  : undefined
+              }
             />
           </Card>
 
-          <Card title="Categorias" note="Salvar substitui o conjunto inteiro.">
-            <div className="flex flex-wrap gap-2">
-              {categories.map((category) => {
-                const on = form.categoryIds.includes(category.id);
+          {canEdit ? (
+            <Card title="Categorias" note="Salvar substitui o conjunto inteiro.">
+              <div className="flex flex-wrap gap-2">
+                {categories.map((category) => {
+                  const on = form.categoryIds.includes(category.id);
 
-                return (
-                  <button
-                    key={category.id}
-                    type="button"
-                    aria-pressed={on}
-                    onClick={() => {
-                      setForm({
-                        ...form,
-                        categoryIds: on
-                          ? form.categoryIds.filter((id) => id !== category.id)
-                          : [...form.categoryIds, category.id],
-                      });
-                    }}
-                    className={`type-meta border px-2.5 py-1.5 ${
-                      on
-                        ? "border-ink text-ink"
-                        : "border-dashed border-admin-hairline text-admin-dim hover:text-ink"
-                    }`}
-                  >
-                    {category.name}
-                  </button>
-                );
-              })}
-            </div>
-          </Card>
+                  return (
+                    <button
+                      key={category.id}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => {
+                        setForm({
+                          ...form,
+                          categoryIds: on
+                            ? form.categoryIds.filter((id) => id !== category.id)
+                            : [...form.categoryIds, category.id],
+                        });
+                      }}
+                      className={`type-meta border px-2.5 py-1.5 ${
+                        on
+                          ? "border-ink text-ink"
+                          : "border-dashed border-admin-hairline text-admin-dim hover:text-ink"
+                      }`}
+                    >
+                      {category.name}
+                    </button>
+                  );
+                })}
+              </div>
+            </Card>
+          ) : (
+            <Card title="Categorias">
+              {product.categories.length === 0 ? (
+                <p className="text-[13px] text-muted">Sem categoria.</p>
+              ) : (
+                <ul className="flex flex-wrap gap-2">
+                  {product.categories.map((category) => (
+                    <li
+                      key={category.id}
+                      className="type-meta border border-admin-hairline px-2.5 py-1.5"
+                    >
+                      {category.name}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
+          )}
 
           <Card title="Histórico">
             <Row label="Criado" value={shortDate(product.createdAt)} />
@@ -309,6 +358,57 @@ export function ProductEditor({
         </div>
       </div>
     </>
+  );
+}
+
+/** The details card for an account that reads the catalogue. */
+function Facts({ product }: { product: Product }) {
+  return (
+    <Card title="Dados">
+      <dl className="grid gap-5 md:grid-cols-2">
+        <Fact label="Nome" value={product.name} />
+        <Fact label="Slug" value={product.slug} mono />
+        <Fact label="Status" value={PRODUCT_STATUS_LABEL[product.status]} />
+        <Fact label="Preço" value={formatBRL(product.priceCents)} mono />
+        <Fact
+          label="Peso (g)"
+          value={
+            product.weightGrams === null
+              ? "Não informado"
+              : String(product.weightGrams)
+          }
+          mono={product.weightGrams !== null}
+        />
+        <Fact
+          label="Descrição"
+          value={product.description || "Sem descrição"}
+          className="md:col-span-2"
+        />
+      </dl>
+    </Card>
+  );
+}
+
+function Fact({
+  label,
+  value,
+  mono,
+  className = "",
+}: {
+  label: string;
+  value: string;
+  mono?: boolean;
+  className?: string;
+}) {
+  return (
+    <div className={`flex min-w-0 flex-col gap-2 ${className}`}>
+      <dt className="type-meta text-muted">{label}</dt>
+      <dd
+        className={`text-[15px] leading-relaxed wrap-anywhere whitespace-pre-line ${mono ? "font-mono tabular-nums" : ""}`}
+      >
+        {value}
+      </dd>
+    </div>
   );
 }
 

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 import { AdminShell } from "@/components/admin/admin-shell";
 import { siteConfig } from "@/config/site";
-import { adminAccess, openSections } from "@/lib/admin/session";
+import { adminAccess, openSections, panelRole } from "@/lib/admin/session";
 import { sessionPaused, sessionProfile } from "@/lib/auth/session";
 
 import { AccessDenied, ServiceBusy, SignedOut } from "./access-refused";
@@ -34,11 +34,12 @@ export const metadata: Metadata = {
  * what the panel wants and nothing it has to undo.
  */
 export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
-  const [access, paused, profile, sections] = await Promise.all([
+  const [access, paused, profile, sections, role] = await Promise.all([
     adminAccess(),
     sessionPaused(),
     sessionProfile(),
     openSections(),
+    panelRole(),
   ]);
 
   if (access === "busy" || paused) {
@@ -62,6 +63,7 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
     <AdminShell
       name={profile?.name ?? null}
       email={profile?.email ?? null}
+      role={role}
       sections={sections}
     >
       {children}

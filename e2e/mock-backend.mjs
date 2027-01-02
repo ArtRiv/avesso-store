@@ -120,17 +120,31 @@ const moreStaff = (count) =>
 let staff = seedStaff();
 
 const OPERATOR = account('user-admin', 'operador@avesso.test', 'Operadora AVESSO', 'operator');
+/** Pode também cancelar e reembolsar, que o papel de operação não inclui. */
+const MANAGER = account('user-gerente', 'gerente@avesso.test', 'Gerente AVESSO', 'operator', ['orders.cancel', 'orders.refund']);
+/** Cuida do catálogo inteiro. */
+const EDITOR = account('user-editora', 'editora@avesso.test', 'Editora AVESSO', 'operator', ['products.create', 'products.update', 'products.delete']);
+/** Abre quase todas as telas do painel e não muda nada em nenhuma. */
+const READER = account('user-leitura', 'leitura@avesso.test', 'Leitura AVESSO', 'customer', ['products.read', 'orders.read', 'reports.read', 'integrations.read']);
+const PANEL = [OPERATOR, MANAGER, EDITOR, READER];
 const CUSTOMER = account('user-cust', 'cliente@avesso.test', 'Marina Duarte', 'customer');
 
 /** Quem assina a requisição. O token carrega só o id, e as permissões são lidas na hora. */
 function caller(req) {
   const id = (req.headers.authorization || '').replace('Bearer mock-token-', '');
-  return [...staff, OPERATOR, CUSTOMER].find((a) => a.id === id);
+  return [...staff, ...PANEL, CUSTOMER].find((a) => a.id === id);
 }
 
 function may(req, permission) {
   const account = caller(req);
   return Boolean(account) && withPermissions(account).effectivePermissions.includes(permission);
+}
+
+/** A permissão que a API pede para escrever no catálogo, ou null se não é uma escrita dele. */
+function catalogueWrite(method, path) {
+  if (method === 'GET' || !/^\/(products|categories)(\/|$)/.test(path)) return null;
+  if (method === 'DELETE' || path.endsWith('/archive')) return 'products.delete';
+  return method === 'POST' && !path.endsWith('/variants') ? 'products.create' : 'products.update';
 }
 
 function withPermissions(entry) {
@@ -143,6 +157,8 @@ function withPermissions(entry) {
     ],
   };
 }
+
+let tokensExpired = false;
 
 let products = [defaultProduct, photographedProduct, unknownHostProduct];
 
@@ -410,6 +426,11 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 200, { status: 'ok', mock: true });
   }
 
+  const needs = catalogueWrite(method, path);
+  if (needs && !may(req, needs)) {
+    return sendJson(res, 403, { statusCode: 403, message: 'Forbidden', error: 'Forbidden' });
+  }
+
   // Categorias
   if (path === '/categories' && method === 'GET') {
     return sendJson(res, 200, products.map((p) => ({ ...p.categories[0], productCount: 1 })));
@@ -451,15 +472,42 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 404, { message: 'Variante não encontrada' });
   }
 
+  // Um token que a API passa a recusar, até a sessão ser renovada.
+  if (path === '/__expire-tokens' && method === 'POST') {
+    tokensExpired = true;
+    return sendJson(res, 200, {});
+  }
+
+  if (path === '/auth/refresh' && method === 'POST') {
+    const { refreshToken } = await parseBody(req);
+    tokensExpired = false;
+    return sendJson(res, 200, {
+      accessToken: refreshToken.replace('mock-refresh-', 'mock-token-'),
+      refreshToken,
+    });
+  }
+
+  if (tokensExpired && req.headers.authorization) {
+    return sendJson(res, 401, { statusCode: 401, error: 'Unauthorized', message: 'Unauthorized' });
+  }
+
   // Autenticação (Login)
   if (path === '/auth/login' && method === 'POST') {
     const body = await parseBody(req);
-    const who = [...staff, OPERATOR].find((a) => a.email === body.email) ?? CUSTOMER;
+    if (body.email === 'novo@avesso.test') {
+      return sendJson(res, 403, { statusCode: 403, error: 'Forbidden', code: 'EMAIL_NOT_VERIFIED', message: 'E-mail not verified' });
+    }
+    const who = [...staff, ...PANEL].find((a) => a.email === body.email) ?? CUSTOMER;
 
     return sendJson(res, 200, {
       accessToken: `mock-token-${who.id}`,
       refreshToken: `mock-refresh-${who.id}`,
     });
+  }
+
+  if (path === '/auth/resend-verification' && method === 'POST') {
+    res.writeHead(204);
+    return res.end();
   }
 
   // Perfil do usuário atual
@@ -552,10 +600,10 @@ const server = http.createServer(async (req, res) => {
       : sendJson(res, 503, { statusCode: 503, error: 'Service Unavailable', message: 'down' });
   }
 
-  // Esgota um tamanho que está na sacola
+  // Muda o estoque de um tamanho que está na sacola; sem número, esgota
   if (path === '/__sell-out' && method === 'POST') {
-    const { variantId } = await parseBody(req);
-    cart.items.find((i) => i.variantId === variantId).variant.stockQuantity = 0;
+    const { variantId, stockQuantity = 0 } = await parseBody(req);
+    cart.items.find((i) => i.variantId === variantId).variant.stockQuantity = stockQuantity;
     return sendJson(res, 200, cart);
   }
 
@@ -848,6 +896,13 @@ const server = http.createServer(async (req, res) => {
 
     if (!ord) {
       return sendJson(res, 404, { message: 'Pedido não encontrado' });
+    }
+
+    if (verb === 'cancel' && ord.status !== 'CREATED') {
+      return sendJson(res, 409, { statusCode: 409, error: 'Conflict', message: 'Only CREATED orders can be cancelled' });
+    }
+    if (verb === 'cancel' && sessions.has(ord.id) && payments.session === 'paid') {
+      return sendJson(res, 409, { statusCode: 409, error: 'Conflict', code: 'PAYMENT_AWAITING_CONFIRMATION', message: 'Already paid at the provider' });
     }
 
     if (verb === 'mark-paid') {

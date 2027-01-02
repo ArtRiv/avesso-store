@@ -8,6 +8,7 @@ import {
   apiFetch,
   problemDetails,
   problemMessage,
+  renewalFailed,
   SessionEndedError,
 } from "@/lib/api/browser";
 import { Badge } from "@/components/badge";
@@ -59,6 +60,9 @@ const HEADING: Readonly<Record<Order["status"], string>> = {
   CANCELLED: "Pedido cancelado",
   REFUNDED: "Pedido reembolsado",
 };
+
+const UNCONFIRMED =
+  "Não conseguimos confirmar o cancelamento. Recarregue a página e confira antes de tentar de novo.";
 
 /** The statuses that mean the webhook has been and gone. */
 function isSettled(status: Order["status"]): boolean {
@@ -117,6 +121,8 @@ export function OrderView({
   });
 
   const holdRef = useRef<HTMLParagraphElement>(null);
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelError, setCancelError] = useState<string | null>(null);
 
   const isPix = order.paymentMethod === "PIX";
   const hasPix = isPix && Boolean(order.pixPayload);
@@ -206,19 +212,114 @@ export function OrderView({
     (order.paymentUrl === null || cancelledAtProvider || gaveUp);
   const waitingCard =
     order.status === "CREATED" && !needsPayment && !hasPix && !hold;
+  /** The provider has the money: nothing left to pay, and nothing to cancel. */
+  const awaiting = hold?.code === "PAYMENT_AWAITING_CONFIRMATION";
   /** The money may be on its way: nothing says the payment was given up. */
   const maybePaid =
     backFromGateway || (order.paymentUrl !== null && !cancelledAtProvider);
+  const mayBeCharged =
+    maybePaid || hasPix || hold?.code === "PAYMENT_GATEWAY_OFF";
   const arrival = estimatedDelivery(order.paidAt, order.shippingEtaDays);
 
-  async function readOrder() {
+  /** The order as it is now, or null when it cannot be read. */
+  async function readOrder(): Promise<Order | null> {
     try {
       const response = await apiFetch(`/api/orders/${order.id}`);
       if (response.ok) {
-        setOrder((await response.json()) as Order);
+        const next = (await response.json()) as Order;
+        setOrder(next);
+
+        return next;
       }
     } catch {
       // The page keeps what it has.
+    }
+
+    return null;
+  }
+
+  /** Puts the reason in the place of what it takes away, and looks again. */
+  function showHold(held: Hold) {
+    payment.forgetDocument();
+    // The control that had the focus goes away with the form or the question.
+    flushSync(() => {
+      setHold(held);
+      setRound((current) => current + 1);
+    });
+    holdRef.current?.focus();
+  }
+
+  function showCancelled(next: Order) {
+    // The control that had the focus goes away with the status.
+    flushSync(() => setOrder(next));
+    headingRef.current?.focus();
+  }
+
+  /**
+   * After an answer that does not say what happened, the order does. Says what
+   * to tell the customer, or null once it shows as cancelled.
+   */
+  async function afterUnclearCancel(
+    otherwise: () => Promise<string> | string,
+  ): Promise<string | null> {
+    const current = await readOrder();
+
+    if (!current) {
+      return UNCONFIRMED;
+    }
+
+    if (current.status === "CANCELLED") {
+      showCancelled(current);
+
+      return null;
+    }
+
+    return current.status === "CREATED"
+      ? otherwise()
+      : `Este pedido já foi pago, e por isso não foi cancelado. Para pedir o dinheiro de volta, escreva para ${siteConfig.legal.contact.email}.`;
+  }
+
+  async function cancel() {
+    setCancelling(true);
+    setCancelError(null);
+
+    try {
+      const response = await apiFetch(`/api/orders/${order.id}/cancel`, {
+        method: "POST",
+      });
+
+      if (response.ok) {
+        showCancelled((await response.json()) as Order);
+
+        return;
+      }
+
+      const held = await holdFrom(response);
+
+      if (held) {
+        showHold(held);
+
+        return;
+      }
+
+      // A failed renewal means the cancellation was never tried.
+      const unclear =
+        !renewalFailed(response) &&
+        (response.status === 409 || response.status >= 500);
+
+      setCancelError(
+        unclear
+          ? await afterUnclearCancel(() => problemMessage(response))
+          : await problemMessage(response),
+      );
+    } catch (caught) {
+      setCancelError(
+        caught instanceof SessionEndedError
+          ? "A sessão expirou. Entre novamente para cancelar este pedido."
+          : await afterUnclearCancel(() => UNCONFIRMED),
+      );
+    } finally {
+      setCancelling(false);
     }
   }
 
@@ -255,13 +356,7 @@ export function OrderView({
       const held = await holdFrom(response);
 
       if (held) {
-        payment.forgetDocument();
-        // The form goes away with the button that had the focus.
-        flushSync(() => {
-          setHold(held);
-          setRound((current) => current + 1);
-        });
-        holdRef.current?.focus();
+        showHold(held);
 
         return;
       }
@@ -320,7 +415,7 @@ export function OrderView({
         {HEADING[order.status]}
       </h1>
 
-      {hasPix && order.status === "CREATED" ? (
+      {hasPix && order.status === "CREATED" && !awaiting ? (
         <PixPaymentBlock
           order={order}
           checking={checking}
@@ -365,7 +460,7 @@ export function OrderView({
               it names is the stock conflict's, not this one. */}
           <Button
             type="button"
-            disabled={paying || !payment.method}
+            disabled={paying || cancelling || !payment.method}
             onClick={() => void pay()}
           >
             {paying ? "Abrindo o pagamento" : "Pagar pedido"}
@@ -400,12 +495,114 @@ export function OrderView({
         <Shipment order={order} arrival={arrival} />
       ) : null}
 
+      {/* Whoever cancelled it: the customer or the store. */}
+      {order.status === "CANCELLED" && !order.paidAt && !order.refundedAt ? (
+        <p className="w-full max-w-[420px] text-small text-muted">
+          Não há pagamento registrado neste pedido. Se você chegou a pagar,
+          escreva para{" "}
+          <a
+            href={`mailto:${siteConfig.legal.contact.email}`}
+            className="text-ink underline hover:text-rust"
+          >
+            {siteConfig.legal.contact.email}
+          </a>
+          .
+        </p>
+      ) : null}
+
       <OrderSummary order={order} />
+
+      {cancelError ? (
+        <p role="alert" className="w-full max-w-[420px] text-small text-clay">
+          {cancelError}
+        </p>
+      ) : null}
+
+      {order.status === "CREATED" && !awaiting ? (
+        <CancelOrder
+          mayBeCharged={mayBeCharged}
+          busy={cancelling}
+          disabled={paying}
+          onConfirm={cancel}
+        />
+      ) : null}
 
       <Button asChild variant="secondary">
         <Link href="/minha-conta/pedidos">Ver meus pedidos</Link>
       </Button>
     </section>
+  );
+}
+
+/** Cancelling has no undo, so it asks first, in place. */
+function CancelOrder({
+  mayBeCharged,
+  busy,
+  disabled,
+  onConfirm,
+}: {
+  mayBeCharged: boolean;
+  busy: boolean;
+  disabled: boolean;
+  onConfirm: () => Promise<void>;
+}) {
+  // Null until the question is asked once. After that, false means it was just
+  // dismissed, and focus goes back to the button that opened it.
+  const [asking, setAsking] = useState<boolean | null>(null);
+
+  if (!asking) {
+    return (
+      <Button
+        type="button"
+        variant="ghost"
+        autoFocus={asking === false}
+        disabled={disabled}
+        onClick={() => setAsking(true)}
+      >
+        Cancelar pedido
+      </Button>
+    );
+  }
+
+  return (
+    <div
+      role="group"
+      aria-labelledby="cancel-order-question"
+      className="flex w-full max-w-[420px] flex-col gap-4 border-t border-b border-hairline py-6"
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && !busy) {
+          setAsking(false);
+        }
+      }}
+    >
+      <p id="cancel-order-question" className="text-small">
+        Cancelar este pedido? Não dá para desfazer.
+        {mayBeCharged
+          ? " Se você já pagou, não cancele: a confirmação ainda pode chegar."
+          : ""}
+      </p>
+
+      <div className="grid grid-cols-2 gap-3">
+        <Button
+          type="button"
+          variant="secondary"
+          className="px-3"
+          autoFocus
+          disabled={busy}
+          onClick={() => setAsking(false)}
+        >
+          Manter pedido
+        </Button>
+        <Button
+          type="button"
+          className="px-3"
+          disabled={busy || disabled}
+          onClick={() => void onConfirm().then(() => setAsking(false))}
+        >
+          {busy ? "Cancelando" : "Sim, cancelar"}
+        </Button>
+      </div>
+    </div>
   );
 }
 
@@ -473,7 +670,7 @@ function HoldNotice({
       >
         {hold.message}
       </p>
-      {awaiting ? null : (
+      {awaiting && looking ? null : (
         <>
           {hold.retryAfter ? (
             <p className="text-small text-muted">
@@ -482,7 +679,9 @@ function HoldNotice({
             </p>
           ) : null}
           <p className="text-small text-muted">
-            Para resolver antes, escreva para{" "}
+            {awaiting
+              ? "Se a confirmação demorar, escreva para"
+              : "Para resolver antes, escreva para"}{" "}
             <a
               href={`mailto:${email}`}
               className="text-ink underline hover:text-rust"

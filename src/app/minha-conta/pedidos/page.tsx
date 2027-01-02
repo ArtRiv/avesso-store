@@ -7,6 +7,7 @@ import { SiteHeader } from "@/components/site-header";
 import { Button } from "@/components/ui/button";
 import { unwrap } from "@/lib/api/client";
 import { SessionPaused } from "@/components/session-paused";
+import { readAsCustomer } from "@/lib/auth/page-read";
 import { customerApi, sessionPaused } from "@/lib/auth/session";
 import { cn } from "@/lib/utils";
 import { formatBRL, formatOrderDate, formatOrderRef } from "@/lib/format";
@@ -87,8 +88,12 @@ async function loadOrders(page: number): Promise<Page> {
     redirect(`/entrar?next=${encodeURIComponent("/minha-conta/pedidos")}`);
   }
 
-  return unwrap(
-    await api.GET("/orders", { params: { query: { page, perPage: PER_PAGE } } }),
+  return readAsCustomer(href(page), async () =>
+    unwrap(
+      await api.GET("/orders", {
+        params: { query: { page, perPage: PER_PAGE } },
+      }),
+    ),
   );
 }
 

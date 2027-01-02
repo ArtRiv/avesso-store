@@ -1,9 +1,13 @@
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 
-import { readJson, serviceBusy, withAdminApi } from "@/lib/admin/route";
+import {
+  readJson,
+  refusal,
+  serviceBusy,
+  withAdminApi,
+} from "@/lib/admin/route";
 import { assertOk, unwrap } from "@/lib/api/client";
-import { ApiError } from "@/lib/api/errors";
 import { adminAccess } from "@/lib/admin/session";
 import { customerApi } from "@/lib/auth/session";
 
@@ -74,6 +78,12 @@ export async function PATCH(
   );
 }
 
+/** Not the 409s: those are answered in the handler, which needs their count. */
+const REMOVE_COPY = {
+  403: "Esta conta não tem permissão para remover um tamanho.",
+  404: "Este tamanho não existe mais.",
+} as const;
+
 /**
  * Removing a size — the one destructive operation in the catalogue.
  *
@@ -135,7 +145,7 @@ export async function DELETE(
 
   if (access === "denied") {
     return NextResponse.json(
-      { error: "Esta conta não tem permissão para remover um tamanho." },
+      { error: REMOVE_COPY[403] },
       { status: 403 },
     );
   }
@@ -187,7 +197,7 @@ export async function DELETE(
   try {
     assertOk(result);
   } catch (error) {
-    return removalRefusal(error);
+    return refusal(error, REMOVE_COPY);
   }
 
   // assertOk throws on every non-ok response, so this is unreachable — it
@@ -203,38 +213,5 @@ function hasCartLineCount(body: unknown): body is VariantInCarts {
     typeof body === "object" &&
     body !== null &&
     typeof (body as VariantInCarts).cartLineCount === "number"
-  );
-}
-
-/**
- * Everything that is not a 409 — those are handled above, where the count is
- * still in hand. This is the ordinary tail: a dead session, a size that has
- * already gone, a provider failure.
- */
-function removalRefusal(error: unknown): NextResponse {
-  if (!(error instanceof ApiError)) {
-    return NextResponse.json(
-      {
-        error:
-          "Não conseguimos completar a operação. Verifique sua conexão ou tente novamente mais tarde.",
-      },
-      { status: 502 },
-    );
-  }
-
-  if (error.isUnauthorized) {
-    return NextResponse.json({ error: "Sessão expirada." }, { status: 401 });
-  }
-
-  if (error.isNotFound) {
-    return NextResponse.json(
-      { error: "Este tamanho não existe mais." },
-      { status: 404 },
-    );
-  }
-
-  return NextResponse.json(
-    { error: "Não foi possível remover este tamanho." },
-    { status: error.status },
   );
 }

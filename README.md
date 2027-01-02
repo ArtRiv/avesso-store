@@ -18,7 +18,7 @@ Storefront de e-commerce moderno e responsivo desenvolvido com Next.js 16 (App R
 - **Cálculo de Frete**: Integração com Melhor Envio e faixas de CEP com consulta automática de endereço via CEP.
 - **Checkout Híbrido**: Oferece as formas que a API tem configuradas: Pix (QR Code dinâmico do Asaas), Cartão de crédito (Mercado Pago) ou Stripe. Pede o CPF ou CNPJ só quando a forma exige, e não o guarda.
 - **Área do Cliente**: Histórico e detalhamento de pedidos em tempo real (`/minha-conta/pedidos`).
-- **Painel Administrativo (`/admin`)**: Gestão de catálogo e variantes, acompanhamento de pedidos, emissão de etiquetas de envio, relatórios de vendas e gestão de acesso da equipe (`staff.manage`).
+- **Painel Administrativo (`/admin`)**: Gestão de catálogo e variantes, acompanhamento de pedidos, emissão de etiquetas de envio, relatórios de vendas e gestão de acesso da equipe (`staff.manage`). Cada tela oferece só as ações que a conta pode fazer; quem decide é a API.
 - **Customização de Marca**: Identidade visual (cores, logo, nome da loja) centralizada em `src/config/site.ts`.
 - **Conformidade Legal**: Páginas de Trocas e Devoluções, Termos de Uso e Política de Privacidade conforme o Decreto Federal 7.962/2013 e CDC Art. 49.
 
@@ -48,6 +48,14 @@ A aplicação estará disponível em `http://localhost:5173`.
 pnpm build
 pnpm start
 ```
+
+## Limites por cliente
+
+A API limita entrada, cadastro, renovação de sessão, frete e pagamento por
+endereço. Como é o servidor da loja que a chama, configure `STOREFRONT_SECRET`
+com o mesmo valor nos dois lados (32 caracteres ou mais, sem prefixo
+`NEXT_PUBLIC_`) para que cada visitante tenha o seu limite. O endereço vem dos
+cabeçalhos que a Vercel escreve, e só é enviado lá.
 
 ## Fotos de produto
 

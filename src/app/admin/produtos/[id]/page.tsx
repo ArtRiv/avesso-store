@@ -2,13 +2,13 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { Crumb } from "@/components/admin/page-parts";
-import { requireAdminApi } from "@/lib/admin/session";
+import { panelPermissions, requireAdminApi } from "@/lib/admin/session";
 import { unwrap } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
 
 import { ProductEditor } from "./product-editor";
 
-export const metadata: Metadata = { title: "Editar produto" };
+export const metadata: Metadata = { title: "Produto" };
 
 /**
  * One product, everything about it on one screen.
@@ -49,7 +49,11 @@ export default async function ProductEditorPage({
   return (
     <>
       <Crumb href="/admin/produtos" label="Produtos" />
-      <ProductEditor product={product} categories={categories} />
+      <ProductEditor
+        product={product}
+        categories={categories}
+        permissions={await panelPermissions()}
+      />
     </>
   );
 }

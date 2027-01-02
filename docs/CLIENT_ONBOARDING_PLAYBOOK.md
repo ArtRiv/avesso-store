@@ -113,6 +113,7 @@ API_URL="https://api.sualoja.com.br"
 
 # Proxy e Timezone
 TRUST_PROXY_HOPS="1"
+STOREFRONT_SECRET="..." # o mesmo valor na loja
 REPORTS_TIMEZONE="America/Sao_Paulo"
 
 # Pagamentos Híbridos (PIX Asaas + Cartão Mercado Pago)
@@ -136,6 +137,8 @@ SHIPPING_FREE_ABOVE_CENTS="29900" # Frete grátis acima de R$ 299,00
 # Backend BFF (Server-only — nunca expor com NEXT_PUBLIC_)
 API_URL="https://api.sualoja.com.br"
 NEXT_PUBLIC_SITE_URL="https://www.sualoja.com.br"
+# O mesmo valor do backend (`openssl rand -hex 32`): limites por cliente
+STOREFRONT_SECRET="..."
 
 # Parametrização de Identidade Visual
 NEXT_PUBLIC_STORE_NAME="Usina Fashion"

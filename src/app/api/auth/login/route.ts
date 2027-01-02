@@ -20,11 +20,12 @@ import { setSession } from "@/lib/auth/cookies";
  */
 const COPY = {
   400: "Confira o e-mail digitado.",
-  // The backend answers a wrong address, a wrong password, an unverified
-  // account and a Google-only account with the identical 401, so that nothing
-  // here can be used to discover which addresses have accounts. The copy has
-  // to keep that promise rather than explain it away.
-  401: "E-mail ou senha incorretos, ou o e-mail ainda não foi confirmado.",
+  // The backend answers a wrong address, a wrong password and a Google-only
+  // account with the identical 401, so that nothing here can be used to
+  // discover which addresses have accounts. The copy has to keep that promise
+  // rather than explain it away. Only the right password gets the 403 about an
+  // unconfirmed address, whose copy is shared in api-response.ts.
+  401: "E-mail ou senha incorretos.",
   429: "Muitas tentativas de entrada. Aguarde alguns minutos.",
 } as const;
 

@@ -179,6 +179,8 @@ tabela de specs em grid `1fr 2fr` separada por fios · `Você também pode gosta
 Título `Entre para montar sua sacola`, nota "A peça e o tamanho P ficam
 guardados. Você continua nesta página.", campos e-mail/senha, `Entrar`
 primário, `Criar conta` secundário, `Esqueci minha senha` em link.
+Com a senha certa e o e-mail ainda não confirmado, a mensagem diz isso e
+oferece `Reenviar link` ali mesmo.
 A página **não navega**.
 O mesmo painel, com até 480px e centralizado, é o corpo de `/entrar`,
 `/criar-conta`, `/reset-password` e `/verify-email`. Quando um painel toma o
@@ -186,7 +188,8 @@ lugar de outro, o foco vai para o título novo.
 
 **06 — Sacola**: linhas separadas por fio (imagem 4:5 pequena, nome,
 `Tamanho X · Remover`, preço unitário, stepper `− N +`, total à direita;
-com uma unidade, o `−` é a lixeira e tira a linha) ·
+com uma unidade, o `−` é a lixeira e tira a linha; com 999, o `+` para e a
+linha diz que a sacola aceita até 999 unidades de cada tamanho) ·
 resumo sticky com Subtotal / Frete "calculado no checkout" / Total ·
 `Esvaziar sacola`, que pergunta ali mesmo antes de tirar tudo, sem modal ·
 nota em muted: "O estoque não é reservado. A peça sai da sacola se acabar
@@ -228,9 +231,17 @@ nada foi cobrado. Se o processador já tem o pagamento, a página volta a
 e ainda pode ser paga, uma frase diz isso no lugar do formulário, com a data em
 que outra será aceita, se houver, e o e-mail da loja.
 
+*Cancelar*: enquanto o pedido não está pago, `Cancelar pedido` fica abaixo do
+resumo, em botão discreto, e pergunta ali mesmo antes de cancelar, como o
+`Esvaziar sacola`. Se um pagamento pode estar a caminho, a pergunta diz para não
+cancelar quem já pagou. Se o processador já recebeu, a página volta a
+*Aguardando*, com "O pagamento já foi feito e a confirmação está a caminho.", e
+não oferece mais pagar nem cancelar.
 *A caminho*: o h1 vira `Seu pedido está a caminho`, com o `Código de rastreio` e
 `Acompanhar a entrega` quando existem. Entregue, cancelado e reembolsado também
 têm h1 próprio: `Pedido entregue`, `Pedido cancelado`, `Pedido reembolsado`.
+Um cancelado sem pagamento registrado diz isso, com o e-mail da loja para quem
+chegou a pagar, seja quem for que cancelou.
 No PIX, o celular mostra o código Copia e Cola antes do QR Code.
 
 **10 — Conflito de estoque** (no celular, badge e preço descem para baixo do

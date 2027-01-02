@@ -33,7 +33,8 @@ export function ImageUrls({
   onChange,
 }: {
   urls: string[];
-  onChange: (urls: string[]) => void;
+  /** Left out, the list only shows. */
+  onChange?: (urls: string[]) => void;
 }) {
   const [draft, setDraft] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -62,7 +63,7 @@ export function ImageUrls({
 
     setError(null);
     setDraft("");
-    onChange([...urls, value]);
+    onChange?.([...urls, value]);
   }
 
   function move(from: number, to: number) {
@@ -73,7 +74,7 @@ export function ImageUrls({
     const next = [...urls];
     const [moved] = next.splice(from, 1);
     next.splice(to, 0, moved);
-    onChange(next);
+    onChange?.(next);
   }
 
   return (
@@ -114,40 +115,42 @@ export function ImageUrls({
                 )}
               </div>
 
-              <div className="flex shrink-0 flex-col">
-                <button
-                  type="button"
-                  aria-label="Mover para cima"
-                  disabled={index === 0}
-                  onClick={() => {
-                    move(index, index - 1);
-                  }}
-                  className={`${ICON_BUTTON} type-meta text-muted hover:text-ink disabled:text-admin-hairline`}
-                >
-                  ↑
-                </button>
-                <button
-                  type="button"
-                  aria-label="Mover para baixo"
-                  disabled={index === urls.length - 1}
-                  onClick={() => {
-                    move(index, index + 1);
-                  }}
-                  className={`${ICON_BUTTON} type-meta text-muted hover:text-ink disabled:text-admin-hairline`}
-                >
-                  ↓
-                </button>
-                <button
-                  type="button"
-                  aria-label={`Remover imagem ${String(index + 1)}`}
-                  onClick={() => {
-                    onChange(urls.filter((_, i) => i !== index));
-                  }}
-                  className={`${ICON_BUTTON} text-muted hover:text-clay`}
-                >
-                  <TrashIcon size={13} />
-                </button>
-              </div>
+              {onChange ? (
+                <div className="flex shrink-0 flex-col">
+                  <button
+                    type="button"
+                    aria-label="Mover para cima"
+                    disabled={index === 0}
+                    onClick={() => {
+                      move(index, index - 1);
+                    }}
+                    className={`${ICON_BUTTON} type-meta text-muted hover:text-ink disabled:text-admin-hairline`}
+                  >
+                    ↑
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Mover para baixo"
+                    disabled={index === urls.length - 1}
+                    onClick={() => {
+                      move(index, index + 1);
+                    }}
+                    className={`${ICON_BUTTON} type-meta text-muted hover:text-ink disabled:text-admin-hairline`}
+                  >
+                    ↓
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Remover imagem ${String(index + 1)}`}
+                    onClick={() => {
+                      onChange(urls.filter((_, i) => i !== index));
+                    }}
+                    className={`${ICON_BUTTON} text-muted hover:text-clay`}
+                  >
+                    <TrashIcon size={13} />
+                  </button>
+                </div>
+              ) : null}
             </li>
           ))}
         </ul>
@@ -157,52 +160,56 @@ export function ImageUrls({
         </p>
       )}
 
-      <div className="flex flex-col gap-2">
-        <div className="flex items-center gap-2">
-          <Input
-            inputSize="admin-sm"
-            value={draft}
-            placeholder="Colar URL da imagem"
-            aria-label="URL da imagem"
-            aria-invalid={error !== null}
-            className="font-mono text-[13px]"
-            onChange={(event) => {
-              setDraft(event.target.value);
-              setError(null);
-            }}
-            onKeyDown={(event) => {
-              // Enter adds the URL rather than submitting whatever form this
-              // card happens to sit inside — the editor saves with its own
-              // button, and a stray Enter should not send the whole product.
-              if (event.key === "Enter") {
-                event.preventDefault();
-                add();
-              }
-            }}
-          />
-          <Button
-            type="button"
-            variant="secondary"
-            size="admin"
-            aria-label="Adicionar imagem"
-            disabled={draft.trim() === ""}
-            onClick={add}
-          >
-            <PlusIcon />
-          </Button>
-        </div>
+      {onChange ? (
+        <>
+          <div className="flex flex-col gap-2">
+            <div className="flex items-center gap-2">
+              <Input
+                inputSize="admin-sm"
+                value={draft}
+                placeholder="Colar URL da imagem"
+                aria-label="URL da imagem"
+                aria-invalid={error !== null}
+                className="font-mono text-[13px]"
+                onChange={(event) => {
+                  setDraft(event.target.value);
+                  setError(null);
+                }}
+                onKeyDown={(event) => {
+                  // Enter adds the URL rather than submitting whatever form this
+                  // card happens to sit inside — the editor saves with its own
+                  // button, and a stray Enter should not send the whole product.
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    add();
+                  }
+                }}
+              />
+              <Button
+                type="button"
+                variant="secondary"
+                size="admin"
+                aria-label="Adicionar imagem"
+                disabled={draft.trim() === ""}
+                onClick={add}
+              >
+                <PlusIcon />
+              </Button>
+            </div>
 
-        {error ? (
-          <p role="alert" className="text-[12px] text-clay">
-            {error}
+            {error ? (
+              <p role="alert" className="text-[12px] text-clay">
+                {error}
+              </p>
+            ) : null}
+          </div>
+
+          <p className="text-[12px] leading-relaxed text-admin-dim">
+            A API guarda a URL e não hospeda nada — a imagem tem que viver em outro
+            lugar. A primeira da lista é a que aparece na vitrine.
           </p>
-        ) : null}
-      </div>
-
-      <p className="text-[12px] leading-relaxed text-admin-dim">
-        A API guarda a URL e não hospeda nada — a imagem tem que viver em outro
-        lugar. A primeira da lista é a que aparece na vitrine.
-      </p>
+        </>
+      ) : null}
     </div>
   );
 }

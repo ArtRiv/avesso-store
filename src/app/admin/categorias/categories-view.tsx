@@ -39,11 +39,18 @@ type Category = components["schemas"]["CategoryResponse"];
 export function CategoriesView({
   categories,
   counts,
+  permissions,
 }: {
   categories: Category[];
   counts: Record<string, number>;
+  /** What this account may do. The API is still the one that decides. */
+  permissions: readonly string[];
 }) {
   const router = useRouter();
+  const canCreate = permissions.includes("products.create");
+  const canEdit = permissions.includes("products.update");
+  const canDelete = permissions.includes("products.delete");
+  const hasActions = canEdit || canDelete;
   const [editing, setEditing] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<Category | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -86,27 +93,33 @@ export function CategoriesView({
         </p>
       ) : null}
 
-      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[2fr_1fr]">
+      <div
+        className={`grid grid-cols-1 items-start gap-6 ${canCreate ? "xl:grid-cols-[2fr_1fr]" : ""}`}
+      >
         <TableFrame label="Categorias" className="min-w-[500px]">
           <thead>
             <Tr>
               <Th>Nome</Th>
               <Th>Slug</Th>
               <Th className="w-[100px] text-right">Peças</Th>
-              <Th className="w-28">
-                <span className="sr-only">Ações</span>
-              </Th>
+              {hasActions ? (
+                <Th className="w-28">
+                  <span className="sr-only">Ações</span>
+                </Th>
+              ) : null}
             </Tr>
           </thead>
           <tbody>
             {categories.length === 0 ? (
               <tr>
                 <td
-                  colSpan={4}
+                  colSpan={hasActions ? 4 : 3}
                   className="px-5 py-12 text-center text-small text-muted"
                 >
-                  Nenhuma categoria ainda. A primeira entra pelo formulário
-                  desta tela.
+                  Nenhuma categoria ainda.
+                  {canCreate
+                    ? " A primeira entra pelo formulário desta tela."
+                    : null}
                 </td>
               </tr>
             ) : (
@@ -147,34 +160,40 @@ export function CategoriesView({
                     >
                       {counts[category.id] ?? 0}
                     </Td>
-                    <Td>
-                      <div className="-my-2 flex justify-end">
-                        <button
-                          type="button"
-                          aria-label={`Renomear ${category.name}`}
-                          disabled={busy}
-                          onClick={() => {
-                            setError(null);
-                            setEditing(category.id);
-                          }}
-                          className={`${ICON_BUTTON} text-muted hover:text-ink disabled:text-admin-hairline`}
-                        >
-                          <PencilIcon />
-                        </button>
-                        <button
-                          type="button"
-                          aria-label={`Apagar ${category.name}`}
-                          disabled={busy}
-                          onClick={() => {
-                            setError(null);
-                            setDeleting(category);
-                          }}
-                          className={`${ICON_BUTTON} text-muted hover:text-clay disabled:text-admin-hairline`}
-                        >
-                          <TrashIcon />
-                        </button>
-                      </div>
-                    </Td>
+                    {hasActions ? (
+                      <Td>
+                        <div className="-my-2 flex justify-end">
+                          {canEdit ? (
+                            <button
+                              type="button"
+                              aria-label={`Renomear ${category.name}`}
+                              disabled={busy}
+                              onClick={() => {
+                                setError(null);
+                                setEditing(category.id);
+                              }}
+                              className={`${ICON_BUTTON} text-muted hover:text-ink disabled:text-admin-hairline`}
+                            >
+                              <PencilIcon />
+                            </button>
+                          ) : null}
+                          {canDelete ? (
+                            <button
+                              type="button"
+                              aria-label={`Apagar ${category.name}`}
+                              disabled={busy}
+                              onClick={() => {
+                                setError(null);
+                                setDeleting(category);
+                              }}
+                              className={`${ICON_BUTTON} text-muted hover:text-clay disabled:text-admin-hairline`}
+                            >
+                              <TrashIcon />
+                            </button>
+                          ) : null}
+                        </div>
+                      </Td>
+                    ) : null}
                   </Tr>
                 ),
               )
@@ -182,16 +201,18 @@ export function CategoriesView({
           </tbody>
         </TableFrame>
 
-        <NewCategory
-          busy={busy}
-          onCreate={(body) =>
-            send("/api/admin/categories", {
-              method: "POST",
-              headers: { "content-type": "application/json" },
-              body: JSON.stringify(body),
-            })
-          }
-        />
+        {canCreate ? (
+          <NewCategory
+            busy={busy}
+            onCreate={(body) =>
+              send("/api/admin/categories", {
+                method: "POST",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify(body),
+              })
+            }
+          />
+        ) : null}
       </div>
 
       {deleting ? (

@@ -55,3 +55,45 @@ test("esvaziar a sacola também", async ({ page }) => {
 
   await expectArrivalAtEmptyBag(page);
 });
+
+test("um token que a API recusa é renovado sem a página falhar", async ({
+  page,
+  request,
+}) => {
+  await bagWith(page, ["var-m"]);
+
+  await request.post("http://localhost:3099/__expire-tokens");
+  await page.reload();
+
+  await expect(page.getByRole("heading", { level: 1, name: "Sua sacola" })).toBeVisible();
+  await expect(page).toHaveURL(/\/sacola$/);
+
+  // O mesmo numa navegação feita dentro da loja.
+  // Past the moment in which a second refusal asks to sign in.
+  await page.context().clearCookies({ name: "av_renewed" });
+  await request.post("http://localhost:3099/__expire-tokens");
+  await page.getByRole("link", { name: "Ir para o checkout" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Finalizar pedido" })).toBeVisible();
+});
+
+test("no limite de unidades, o + para e a linha diz por quê", async ({
+  page,
+  request,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await bagWith(page, ["var-m"]);
+  await page.request.patch("/api/cart/items/var-m", { data: { quantity: 999 } });
+  // Stock well past the limit, so that the limit is what stops the line.
+  await request.post("http://localhost:3099/__sell-out", {
+    data: { variantId: "var-m", stockQuantity: 5000 },
+  });
+  await page.reload();
+
+  await expect(page.getByRole("button", { name: "Aumentar a quantidade" })).toBeDisabled();
+  await expect(page.getByText("A sacola aceita até 999 unidades de cada tamanho.")).toBeVisible();
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+  ).toBeLessThanOrEqual(0);
+
+  await page.request.delete("/api/cart/items/var-m");
+});

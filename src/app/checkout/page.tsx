@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 
 import { unwrap } from "@/lib/api/client";
 import { SessionPaused } from "@/components/session-paused";
+import { readAsCustomer } from "@/lib/auth/page-read";
 import { customerApi, sessionPaused } from "@/lib/auth/session";
 import { paymentMethodsOrNull } from "@/lib/payment-methods";
 import { readPhotos } from "@/lib/product-photos";
@@ -69,7 +70,9 @@ async function loadCart(): Promise<Cart> {
 
   // A ApiError lançada por unwrap() em caso de falha (502/503) é capturada
   // pelo boundary checkout/error.tsx, que oferece tentar de novo.
-  const cart = unwrap(await api.GET("/cart"));
+  const cart = await readAsCustomer("/checkout", async () =>
+    unwrap(await api.GET("/cart")),
+  );
 
   // Carrinho vazio — redireciona para /sacola, que exibe o estado vazio.
   // É também o destino após um pedido bem-sucedido: POST /orders consome o

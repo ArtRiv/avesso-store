@@ -17,6 +17,7 @@ import {
   FilterWaitBar,
 } from "@/components/filter-navigation";
 import type { SectionHref } from "@/lib/admin/sections";
+import { ROLE_COPY, roleCopy } from "@/lib/admin/staff";
 import { cn } from "@/lib/utils";
 
 /**
@@ -71,6 +72,7 @@ const SECTIONS = [
 export function AdminShell({
   name,
   email,
+  role,
   sections,
   children,
 }: {
@@ -79,6 +81,8 @@ export function AdminShell({
    */
   name?: string | null;
   email: string | null;
+  /** The account\'s role in the API, when it said. */
+  role?: string;
   /** The screens this account can open. */
   sections: readonly SectionHref[];
   children: React.ReactNode;
@@ -117,9 +121,11 @@ export function AdminShell({
               ) : null}
             </div>
           ) : null}
-          <span className="type-meta border border-admin-hairline px-2 py-1 text-muted">
-            Operador
-          </span>
+          {role && Object.hasOwn(ROLE_COPY, role) ? (
+            <span className="type-meta border border-admin-hairline px-2 py-1 text-muted">
+              {roleCopy(role).label}
+            </span>
+          ) : null}
         </div>
       </header>
 

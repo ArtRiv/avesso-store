@@ -50,3 +50,26 @@ describe("the rail of the panel", () => {
     expect(scrollIntoView).not.toHaveBeenCalled();
   });
 });
+
+describe("the role in the panel's bar", () => {
+  const bar = (role?: string) =>
+    render(
+      <AdminShell email="a@b.test" role={role} sections={[]}>
+        <p />
+      </AdminShell>,
+    ).getByRole("banner").textContent;
+
+  it.each([
+    ["admin", "Administração"],
+    ["operator", "Operação"],
+  ])("names %s", (role, label) => {
+    expect(bar(role)).toContain(label);
+  });
+
+  it.each([undefined, "auditor", "constructor"])(
+    "says nothing for %s",
+    (role) => {
+      expect(bar(role)).toBe("Back officeAVESSOa@b.test");
+    },
+  );
+});

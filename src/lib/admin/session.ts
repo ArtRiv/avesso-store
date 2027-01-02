@@ -77,6 +77,10 @@ export const panelPermissions = cache(async (): Promise<string[]> => {
   return answer?.data?.permissions ?? [];
 });
 
+export const panelRole = cache(
+  async (): Promise<string | undefined> => (await askMe())?.data?.role,
+);
+
 /** The panel screens this account can open, in menu order. */
 export const openSections = cache(async (): Promise<SectionHref[]> => {
   const answer = await askMe();
